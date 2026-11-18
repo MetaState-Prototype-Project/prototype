@@ -7,3 +7,5 @@ export const DELEGATED_SIGNATURE_ONTOLOGY =
     "e2736a06-176e-4004-8fda-b40b9a132669";
 export const SHAREHOLDING_ONTOLOGY = "6382a144-5c28-450e-bf47-e37c747791c2";
 export const BINDING_DOCUMENT_ONTOLOGY = "b1d0a8c3-4e5f-6789-0abc-def012345678";
+/** A user's signed platform logins and revocations, kept in their own eVault. */
+export const AUTH_MANDATE_ONTOLOGY = "7c1e9a52-3f4b-4d8e-9a61-2b5c8d0e4f17";

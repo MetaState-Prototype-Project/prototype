@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "7c1e9a52-3f4b-4d8e-9a61-2b5c8d0e4f17",
+  "title": "AuthMandate",
+  "domain": "identity",
+  "description": "One entry in a user's ledger of platform logins, kept in the user's own eVault and appended by the user's wallet. A `login` entry is the user's signed login to one platform (a `w3ds-mandate/v1` payload); a platform that acts for the user presents that same signed login as its mandate, and an eVault accepts it only while it is the most recent login for that platform, younger than the maximum age, and not revoked. A `revocation` entry (a `w3ds-mandate-revoke/v1` payload) voids every login for that platform signed at or before it. The ledger is append-only. Anyone holding a platform token can write to a vault, so only entries whose `payload` verifies against the user's bound keys count, and they are compared by the time inside the signed payload, never by storage order. The other fields copy what the payload says, for listing; the payload is authoritative.",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "login",
+        "revocation"
+      ]
+    },
+    "ename": {
+      "type": "string",
+      "pattern": "^@[^\\s]+$",
+      "description": "The user the entry is about; always the vault owner."
+    },
+    "audience": {
+      "type": "string",
+      "format": "uri",
+      "description": "Origin of the platform the login was made to, e.g. https://pictique.example."
+    },
+    "payload": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "description": "The exact string the user's key signed."
+    },
+    "signature": {
+      "type": "string",
+      "minLength": 1
+    },
+    "issuedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "The login's issuedAt, or the revocation's revokedAt."
+    }
+  },
+  "required": [
+    "kind",
+    "ename",
+    "audience",
+    "payload",
+    "signature",
+    "issuedAt"
+  ],
+  "additionalProperties": false
+}

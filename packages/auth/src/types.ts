@@ -18,6 +18,11 @@ export interface AuthOfferConfig {
 	baseUrl: string;
 	platform: string;
 	callbackPath?: string;
+	/**
+	 * Ask the wallet to sign an auth mandate instead of the bare session.
+	 * Off by default, which keeps the offer exactly as it has always been.
+	 */
+	mandate?: boolean;
 }
 
 export interface LoginVerificationConfig {
