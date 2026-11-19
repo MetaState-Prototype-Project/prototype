@@ -8,6 +8,7 @@ import type {
     ProvisionRequest,
     ProvisioningService,
 } from "../../services/ProvisioningService";
+import { AuthMandateVerifier } from "../auth/auth-mandate";
 import { DbService } from "../db/db.service";
 import { ProtectedZoneService } from "../db/protected-zone.service";
 import {
@@ -100,6 +101,67 @@ export async function registerHttpRoutes(
     );
 
     const manifestService = dbService ? new ManifestService(dbService) : null;
+
+    // Auth mandate check: another eVault asks whether a mandate a platform
+    // presented is still the latest login in this user's ledger. It only
+    // answers about a mandate the caller already holds, so it reveals nothing
+    // about the user's logins beyond that one.
+    const mandateVerifier = dbService ? new AuthMandateVerifier(dbService) : null;
+    server.post<{
+        Body: { payload?: unknown; signature?: unknown; audience?: unknown };
+    }>(
+        "/auth-mandates/check",
+        {
+            schema: {
+                tags: ["identity"],
+                description:
+                    "Check a signed auth mandate against the ledger of the user in X-ENAME",
+                headers: {
+                    type: "object",
+                    required: ["X-ENAME"],
+                    properties: { "X-ENAME": { type: "string" } },
+                },
+                body: {
+                    type: "object",
+                    required: ["payload", "signature", "audience"],
+                    properties: {
+                        payload: { type: "string" },
+                        signature: { type: "string" },
+                        audience: { type: "string" },
+                    },
+                },
+                response: {
+                    200: {
+                        type: "object",
+                        properties: {
+                            ok: { type: "boolean" },
+                            code: { type: "string" },
+                        },
+                    },
+                },
+            },
+        },
+        async (request, reply) => {
+            const eName = request.headers["x-ename"];
+            if (typeof eName !== "string" || eName.length === 0) {
+                return reply.status(400).send({ error: "X-ENAME header is required" });
+            }
+            if (!mandateVerifier) {
+                return reply.status(503).send({ error: "Ledger unavailable" });
+            }
+            const { payload, signature, audience } = request.body ?? {};
+            if (
+                typeof payload !== "string" ||
+                typeof signature !== "string" ||
+                typeof audience !== "string"
+            ) {
+                return reply
+                    .status(400)
+                    .send({ error: "payload, signature and audience are required" });
+            }
+            return mandateVerifier.checkLocal(eName, { payload, signature }, audience);
+        },
+    );
 
     // Whois endpoint - returns both W3ID identifier and public key
     server.get(

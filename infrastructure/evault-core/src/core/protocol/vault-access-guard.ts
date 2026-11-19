@@ -9,6 +9,10 @@ import {
     type Principal,
     resolveAclBlock,
 } from "../acl";
+import {
+    type MandateProver,
+    trustsUnprovenOnBehalfOf,
+} from "../auth/auth-mandate";
 import { verifyRegistryToken } from "../auth/registry-token";
 import type { DbService } from "../db/db.service";
 import type { MetaEnvelope } from "../db/types";
@@ -20,10 +24,31 @@ export type VaultContext = YogaInitialContext & {
     eName: string | null;
     /**
      * The user a platform declares it is acting for, from `X-ON-BEHALF-OF`.
-     * An assertion, not a proof — see {@link VaultAccessGuard.principalFor}.
+     * Only acted on once proven — see {@link actingUser}.
      */
     onBehalfOf?: string | null;
+    /** The platform's proof for `onBehalfOf`, from `X-AUTH-MANDATE`. */
+    authMandate?: string | null;
+    /**
+     * Set by the guard once per request: whether `authMandate` showed that
+     * `onBehalfOf` most recently logged in to the calling platform.
+     */
+    onBehalfOfProven?: boolean;
 };
+
+/**
+ * The user a request acts for on a platform's word, once that word is
+ * backed: the platform presented the user's latest login on it as a mandate.
+ * An unproven assertion is ignored, exactly as if the header were absent,
+ * unless the operator opted back into trusting it.
+ */
+export function actingUser(context: VaultContext): string | undefined {
+    if (!isEName(context.onBehalfOf)) return undefined;
+    if (context.onBehalfOfProven === true || trustsUnprovenOnBehalfOf()) {
+        return context.onBehalfOf;
+    }
+    return undefined;
+}
 
 /**
  * Party references are `@<uuid>`. Anything else is not an identity we will
@@ -43,12 +68,59 @@ export class VaultAccessGuard {
      *   Without one, any record whose policy carries conditions is decided
      *   fail-closed: a `require` group with conditions cannot pass, and a deny
      *   condition always applies.
+     * @param mandateProver - Checks `X-AUTH-MANDATE` for `X-ON-BEHALF-OF`.
+     *   Without one no assertion can be proven, so every request acts as the
+     *   platform itself (unless `EVAULT_TRUST_ON_BEHALF_OF` is set).
      */
     constructor(
         private db: DbService,
         private conditionEvaluator?: ConditionEvaluator,
         private groupResolver?: GroupResolver,
+        private mandateProver?: MandateProver,
     ) {}
+
+    private provingRequests = new WeakMap<VaultContext, Promise<void>>();
+
+    /**
+     * Settles `context.onBehalfOfProven` once per request, however many
+     * resolvers the request runs. Needs the verified token, so it runs after
+     * authentication.
+     */
+    private proveOnBehalfOf(context: VaultContext): Promise<void> {
+        if (
+            !isEName(context.onBehalfOf) ||
+            context.onBehalfOfProven !== undefined ||
+            // The operator chose to take the header on trust: nothing to check.
+            trustsUnprovenOnBehalfOf()
+        ) {
+            return Promise.resolve();
+        }
+        let pending = this.provingRequests.get(context);
+        if (!pending) {
+            pending = (async () => {
+                const onBehalfOf = context.onBehalfOf as string;
+                const result = this.mandateProver
+                    ? await this.mandateProver.prove({
+                          header: context.authMandate,
+                          onBehalfOf,
+                          platform: context.tokenPayload?.platform,
+                          vaultEName: context.eName,
+                      })
+                    : ({ ok: false, code: "MISSING" } as const);
+                context.onBehalfOfProven = result.ok;
+                if (!result.ok && !trustsUnprovenOnBehalfOf()) {
+                    console.warn(
+                        `X-ON-BEHALF-OF ${onBehalfOf} not proven (${result.code}); acting as the platform`,
+                    );
+                }
+            })().catch((error) => {
+                context.onBehalfOfProven = false;
+                console.error("Auth mandate check failed:", error);
+            });
+            this.provingRequests.set(context, pending);
+        }
+        return pending;
+    }
 
     /** The collaborators policy evaluation may call out to. */
     private get aclDeps() {
@@ -76,13 +148,12 @@ export class VaultAccessGuard {
             ? context.tokenPayload.platform
             : undefined;
 
-        // A platform may declare the user it acts for. The token proves the
-        // platform, not the user, so this is the platform's assertion and is
-        // only as trustworthy as the platform making it. It cannot be used to
-        // escape a denial: denials match the carrying platform too.
-        const asserted = isEName(context.onBehalfOf)
-            ? context.onBehalfOf
-            : undefined;
+        // A platform may declare the user it acts for. The token proves only
+        // the platform, so the declaration counts once the platform has shown
+        // the user's latest login on it; otherwise the request acts as the
+        // platform. Even a proven user cannot escape a denial: denials match
+        // the carrying platform too.
+        const asserted = actingUser(context);
 
         // currentUser comes from the JWT `kid`. For a wallet-signed token that
         // is the user's W3ID; for a Registry platform token it is a key id, so
@@ -413,6 +484,10 @@ export class VaultAccessGuard {
             // CRITICAL: Validate authentication BEFORE executing any resolver
             await timed("guard.validateAuthentication", () =>
                 this.validateAuthentication(context, isStoreOperation),
+            );
+
+            await timed("guard.proveOnBehalfOf", () =>
+                this.proveOnBehalfOf(context),
             );
 
             // For operations that don't require a specific meta envelope ID (bulk queries)
