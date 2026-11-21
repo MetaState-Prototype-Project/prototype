@@ -390,6 +390,75 @@ export class AuthController {
 }
 ```
 
+## Auth mandates (optional)
+
+A login that only signs the session proves who logged in, but nothing a platform can show later. A platform that wants to act for a user in their eVault, for example by writing with `X-ON-BEHALF-OF`, asks for an **auth mandate** instead: the user's login, signed in a form that names the user, the platform and the time. The eVault accepts the platform as acting for the user only while that mandate is the user's most recent login on the platform. See [Access Control](./Access-Control.md#who-the-requesting-party-is).
+
+Mandates are opt-in on both sides. A platform that does not ask gets exactly the login described above, and a wallet that predates mandates ignores the request and signs the bare session, so every combination keeps working.
+
+### Asking for one
+
+Add `mandate=v1` to the offer:
+
+```text
+w3ds://auth?redirect={redirectUrl}&session={sessionId}&platform={platformName}&mandate=v1
+```
+
+With `@metastate-foundation/auth`: `buildAuthOffer({ baseUrl, platform, mandate: true })`.
+
+### What the wallet signs
+
+Instead of the session, the wallet signs:
+
+```text
+w3ds-mandate/v1\n{"audience":"https://app.example","ename":"@user","issuedAt":"2026-11-30T12:00:00.000Z","session":"<sessionId>"}
+```
+
+- The JSON is canonical: keys sorted, no whitespace. Only that exact encoding is valid.
+- `audience` is the **origin of the redirect URL**, worked out by the wallet, never taken from the platform's own parameters.
+- Like every `w3ds-` payload, it can never pass as a plain login, and a plain login can never pass as a mandate.
+
+The wallet first appends the signed mandate to the user's own eVault, as an `AuthMandate` record (schema `7c1e9a52-3f4b-4d8e-9a61-2b5c8d0e4f17`). It then posts the usual body with one more field:
+
+```json
+{ "ename": "@user", "session": "<sessionId>", "signature": "<signature over the mandate>", "mandate": "w3ds-mandate/v1\n{...}", "appVersion": "..." }
+```
+
+For a deep-link login, `mandate` is added to the `/deeplink-login` query string.
+
+### Verifying and keeping it
+
+```typescript
+import { verifyLogin } from "@metastate-foundation/auth";
+
+const result = await verifyLogin(req.body, {
+    registryBaseUrl: process.env.PUBLIC_REGISTRY_URL,
+    expectedAudience: process.env.PUBLIC_APP_BASE_URL, // any URL of this platform
+});
+if (result.valid && result.mandate) {
+    // Keep it, replacing any older mandate for this user.
+    await mandates.save(req.body.ename, result.mandate);
+}
+```
+
+`verifyLogin` holds a wallet that sent a mandate to it:
+- the session matches,
+- the eName matches,
+- the audience is this platform,
+- it was issued within 5 minutes,
+- the signature verifies.
+
+A body without `mandate` gets the legacy check unchanged, and no mandate.
+
+### The ledger
+
+The user's ledger decides which mandate is current:
+- **Logins.** Only entries the user's key signed count. Among them, the latest `issuedAt` for a platform is the current login.
+- **Revocations.** A signed revocation (`w3ds-mandate-revoke/v1\n{"audience":…,"ename":…,"revokedAt":…}`) voids every login for that platform signed at or before it.
+- **Expiry.** Even the current login expires after the eVault's maximum age (30 days by default).
+
+Entries are written append-only: readable by the owner, not changeable or removable by anyone.
+
 ## Security Considerations
 
 ### 1. Session ID Uniqueness

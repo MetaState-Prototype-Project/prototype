@@ -228,7 +228,7 @@ query {
 ```
 
 - `operation` is `create`, `update` or `delete`. A `delete` version has `parsed: null`.
-- `requestingPlatform` is the platform that made the write. `author` is the user it said it acted for, taken from `X-ON-BEHALF-OF` or from a wallet-signed token. It is the caller's assertion, recorded for history, not proof of identity.
+- `requestingPlatform` is the platform that made the write. `author` is the user it acted for: taken from `X-ON-BEHALF-OF` only when the platform proved it with the user's current auth mandate (see Access Control), otherwise from a wallet-signed token.
 - `restoredFromVersion` is set on a version written by `rollbackMetaEnvelope`.
 - Records written before versioning existed get a baseline `create` version from their state at their first later write. Its platform and author are unknown.
 
