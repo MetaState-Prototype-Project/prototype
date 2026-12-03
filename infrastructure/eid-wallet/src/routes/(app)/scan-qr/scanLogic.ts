@@ -17,6 +17,7 @@ import {
     scan,
 } from "@tauri-apps/plugin-barcode-scanner";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { externalUrlFor } from "./externalUrl";
 import axios from "axios";
 import { type Writable, get, writable } from "svelte/store";
 import { authenticate } from "wallet-sdk";
@@ -260,7 +261,12 @@ export function createScanLogic({
                 .then((res) => {
                     scannedData.set(res);
                     const content = res.content;
-                    if (content.startsWith("w3ds://social_binding")) {
+                    const externalUrl = externalUrlFor(content);
+                    if (externalUrl) {
+                        openUrl(externalUrl).catch((err) =>
+                            console.error("Failed to open scanned URL:", err),
+                        );
+                    } else if (content.startsWith("w3ds://social_binding")) {
                         handleSocialBindingRequest(content).catch((err) => {
                             console.error(
                                 "[SocialBinding] unhandled error:",
