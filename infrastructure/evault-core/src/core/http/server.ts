@@ -21,6 +21,7 @@ import {
     checkRateLimit,
     recordAttempt,
 } from "./passphrase-rate-limiter";
+import { checkKeySyncSecret, KEY_SYNC_SECRET_ENV } from "./key-sync-secret";
 import { type TypedReply, type TypedRequest, WatcherRequest } from "./types";
 import { FILE_SCHEMA_ID } from "../utils/w3ds-uri";
 
@@ -787,6 +788,12 @@ export async function registerHttpRoutes(
         }
     }
 
+    if (!process.env[KEY_SYNC_SECRET_ENV]) {
+        console.warn(
+            `${KEY_SYNC_SECRET_ENV} is not set; PATCH /public-key is disabled`,
+        );
+    }
+
     // PATCH endpoint to save public key
     server.patch<{ Body: { publicKey: string } }>(
         "/public-key",
@@ -829,6 +836,12 @@ export async function registerHttpRoutes(
                             error: { type: "string" },
                         },
                     },
+                    503: {
+                        type: "object",
+                        properties: {
+                            error: { type: "string" },
+                        },
+                    },
                 },
             },
         },
@@ -847,11 +860,15 @@ export async function registerHttpRoutes(
 
             const authHeader =
                 request.headers.authorization || request.headers.Authorization;
-            const tokenPayload = await validateToken(
-                typeof authHeader === "string" ? authHeader : null,
-            );
+            const keySyncAuth = checkKeySyncSecret(authHeader);
 
-            if (!tokenPayload) {
+            if (keySyncAuth === "disabled") {
+                return reply
+                    .status(503)
+                    .send({ error: "Public key updates are disabled" });
+            }
+
+            if (keySyncAuth !== "ok") {
                 return reply
                     .status(401)
                     .send({ error: "Invalid or missing authentication token" });
