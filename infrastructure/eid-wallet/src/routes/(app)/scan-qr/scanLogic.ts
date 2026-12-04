@@ -17,10 +17,10 @@ import {
     scan,
 } from "@tauri-apps/plugin-barcode-scanner";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { externalUrlFor } from "./externalUrl";
 import axios from "axios";
 import { type Writable, get, writable } from "svelte/store";
 import { authenticate } from "wallet-sdk";
+import { externalUrlFor } from "./externalUrl";
 
 import type { GlobalState } from "$lib/global";
 import {
