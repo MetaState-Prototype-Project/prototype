@@ -21,7 +21,11 @@ import {
     checkRateLimit,
     recordAttempt,
 } from "./passphrase-rate-limiter";
-import { checkKeySyncSecret, KEY_SYNC_SECRET_ENV } from "./key-sync-secret";
+import {
+    checkKeySyncSecret,
+    KEY_SYNC_SECRET_ENV,
+    logSecretAuth,
+} from "./key-sync-secret";
 import { type TypedReply, type TypedRequest, WatcherRequest } from "./types";
 import { FILE_SCHEMA_ID } from "../utils/w3ds-uri";
 
@@ -790,7 +794,7 @@ export async function registerHttpRoutes(
 
     if (!process.env[KEY_SYNC_SECRET_ENV]) {
         console.warn(
-            `${KEY_SYNC_SECRET_ENV} is not set; PATCH /public-key is disabled`,
+            `${KEY_SYNC_SECRET_ENV} is not set; PATCH /public-key and POST /passphrase/set are disabled`,
         );
     }
 
@@ -861,6 +865,7 @@ export async function registerHttpRoutes(
             const authHeader =
                 request.headers.authorization || request.headers.Authorization;
             const keySyncAuth = checkKeySyncSecret(authHeader);
+            logSecretAuth("/public-key", eName, authHeader, keySyncAuth);
 
             if (keySyncAuth === "disabled") {
                 return reply
@@ -948,6 +953,7 @@ export async function registerHttpRoutes(
                         },
                         400: { type: "object", properties: { error: { type: "string" }, details: { type: "array", items: { type: "string" } } } },
                         401: { type: "object", properties: { error: { type: "string" } } },
+                        503: { type: "object", properties: { error: { type: "string" } } },
                     },
                 },
             },
@@ -958,10 +964,12 @@ export async function registerHttpRoutes(
                 }
 
                 const authHeader = request.headers.authorization || request.headers.Authorization;
-                const tokenPayload = await validateToken(
-                    typeof authHeader === "string" ? authHeader : null,
-                );
-                if (!tokenPayload) {
+                const secretAuth = checkKeySyncSecret(authHeader);
+                logSecretAuth("/passphrase/set", eName, authHeader, secretAuth);
+                if (secretAuth === "disabled") {
+                    return reply.status(503).send({ error: "Passphrase updates are disabled" });
+                }
+                if (secretAuth !== "ok") {
                     return reply.status(401).send({ error: "Invalid or missing authentication token" });
                 }
 
