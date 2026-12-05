@@ -3,13 +3,16 @@ import path from "node:path";
 import axios from "axios";
 import { v4 as uuidv4 } from "uuid";
 import { MappingDatabase } from "./db";
-import { EVaultClient } from "./evault/evault";
+import { EVaultClient, type MandateProvider } from "./evault/evault";
 import { logger } from "./logging";
 import { fromGlobal, toGlobal } from "./mapper/mapper";
 import type { IMapping } from "./mapper/mapper.types";
 
-export { EVaultClient } from "./evault/evault";
+export { EVaultClient, encodeMandateHeader } from "./evault/evault";
 export type {
+	ActingFor,
+	AuthMandate,
+	MandateProvider,
 	MetaEnvelope,
 	UploadFileInput,
 	UploadFileResult,
@@ -266,12 +269,29 @@ export class Web3Adapter {
 			registryUrl: string;
 			platform: string;
 			provisionerUrl?: string;
+			/**
+			 * Optional: the stored auth mandate for a user. With it, records
+			 * are written as the owning user's own act; without it, as the
+			 * platform's, exactly as before.
+			 */
+			mandateProvider?: MandateProvider;
 		},
 	) {
 		this.readPaths();
 		this.mappingDb = new MappingDatabase(config.dbPath);
-		this.evaultClient = new EVaultClient(config.registryUrl, config.platform);
+		this.evaultClient = new EVaultClient(
+			config.registryUrl,
+			config.platform,
+			config.mandateProvider,
+		);
 		this.platform = config.platform;
+	}
+
+	/** Writes for a record's owner are made on their behalf when possible. */
+	private actingFor(owner: unknown) {
+		return this.config.mandateProvider && typeof owner === "string"
+			? { onBehalfOf: owner }
+			: undefined;
 	}
 
 	async readPaths() {
@@ -326,12 +346,16 @@ export class Web3Adapter {
 			});
 
 			this.evaultClient
-				.updateMetaEnvelopeById(existingGlobalId, {
-					id: existingGlobalId,
-					w3id: global.ownerEvault as string,
-					data: global.data,
-					schemaId: this.mapping[tableName].schemaId,
-				})
+				.updateMetaEnvelopeById(
+					existingGlobalId,
+					{
+						id: existingGlobalId,
+						w3id: global.ownerEvault as string,
+						data: global.data,
+						schemaId: this.mapping[tableName].schemaId,
+					},
+					this.actingFor(global.ownerEvault),
+				)
 				.catch(() => console.error("failed to sync update"));
 
 			logger.info({
@@ -357,12 +381,15 @@ export class Web3Adapter {
 
 		let globalId: string;
 		if (global.ownerEvault) {
-			globalId = await this.evaultClient.storeMetaEnvelope({
-				id: null,
-				w3id: global.ownerEvault as string,
-				data: global.data,
-				schemaId: this.mapping[tableName].schemaId,
-			});
+			globalId = await this.evaultClient.storeMetaEnvelope(
+				{
+					id: null,
+					w3id: global.ownerEvault as string,
+					data: global.data,
+					schemaId: this.mapping[tableName].schemaId,
+				},
+				this.actingFor(global.ownerEvault),
+			);
 			console.log("created new meta-env", globalId);
 		} else {
 			return;
@@ -382,6 +409,7 @@ export class Web3Adapter {
 			await this.evaultClient.storeReference(
 				`${global.ownerEvault}/${globalId}`,
 				evault,
+				this.actingFor(global.ownerEvault),
 			);
 		}
 

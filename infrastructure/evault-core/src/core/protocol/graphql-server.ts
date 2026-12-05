@@ -27,10 +27,12 @@ import { StorageService } from "../../services/StorageService";
 import { buildFileUri, FILE_SCHEMA_ID } from "../utils/w3ds-uri";
 import { typeDefs } from "./typedefs";
 import {
+    actingUser,
     isEName,
     VaultAccessGuard,
     type VaultContext,
 } from "./vault-access-guard";
+import { AuthMandateVerifier } from "../auth/auth-mandate";
 import { MessageNotificationService } from "../../services/MessageNotificationService";
 import { SecurityQuestionService } from "../../services/SecurityQuestionService";
 import { DeviceToken } from "../../entities/DeviceToken";
@@ -64,6 +66,7 @@ export class GraphQLServer {
             db,
             undefined,
             new GroupMembershipService(db),
+            new AuthMandateVerifier(db),
         );
         this.bindingDocumentService = new BindingDocumentService(db);
         this.evaultPublicKey =
@@ -112,12 +115,13 @@ export class GraphQLServer {
     }
 
     /**
-     * The party a write is recorded against: the user a platform declared it
-     * acts for, else the token's own subject when that is an eName. This is
-     * what the caller asserted, recorded for history, not proof of identity.
+     * The party a write is recorded against: the user a platform proved it
+     * acts for (see {@link actingUser}), else the token's own subject when
+     * that is an eName.
      */
     private authorOf(context: VaultContext): string | null {
-        if (isEName(context.onBehalfOf)) return context.onBehalfOf;
+        const user = actingUser(context);
+        if (user) return user;
         if (isEName(context.currentUser)) return context.currentUser;
         return null;
     }
@@ -1730,6 +1734,8 @@ export class GraphQLServer {
                     request.headers.get("x-on-behalf-of") ??
                     request.headers.get("X-ON-BEHALF-OF") ??
                     null;
+                const authMandate =
+                    request.headers.get("x-auth-mandate") ?? null;
 
                 if (token) {
                     try {
@@ -1738,6 +1744,7 @@ export class GraphQLServer {
                             currentUser: id ?? null,
                             eName: eName,
                             onBehalfOf,
+                            authMandate,
                         };
                     } catch (error) {
                         // Invalid JWT token - ignore and continue without currentUser
@@ -1745,6 +1752,7 @@ export class GraphQLServer {
                             currentUser: null,
                             eName: eName,
                             onBehalfOf,
+                            authMandate,
                         };
                     }
                 }
@@ -1753,6 +1761,7 @@ export class GraphQLServer {
                     currentUser: null,
                     eName: eName,
                     onBehalfOf,
+                    authMandate,
                 };
             },
         });

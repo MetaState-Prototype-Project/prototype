@@ -208,6 +208,8 @@ onMount(async () => {
                 // Optional branding; cleaned where it is displayed.
                 const name = params.get("name") ?? undefined;
                 const logo = params.get("logo") ?? undefined;
+                // Opt-in: the platform wants a signed auth mandate.
+                const mandate = params.get("mandate") ?? undefined;
 
                 console.log(
                     "Auth deep link - session:",
@@ -227,6 +229,7 @@ onMount(async () => {
                         redirect: redirect,
                         name,
                         logo,
+                        mandate,
                     };
 
                     routeDeepLink(globalState, deepLinkData);
