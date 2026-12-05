@@ -1,0 +1,82 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "schemaId": "b4ac04e8-7b02-4f7f-a569-03241a11c60c",
+    "title": "TimesheetSubmission",
+    "domain": "work",
+    "type": "object",
+    "description": "A person's eID-signed statement that their TimeEntry records for a period are complete and correct, kept on that person's OWN vault. The signature covers a digest of the entries, so a later change to any covered entry is detectable. Reopening a period is a new submission that names the one it supersedes; earlier submissions are never edited.",
+    "properties": {
+        "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Identifier of this submission"
+        },
+        "personEName": {
+            "type": "string",
+            "description": "@-prefixed eName of the person submitting, who is also the signer and whose vault holds this record"
+        },
+        "organizationEName": {
+            "type": "string",
+            "description": "@-prefixed eName of the organisation (Company) the timesheet is submitted to, if it has an eVault"
+        },
+        "periodStart": {
+            "type": "string",
+            "format": "date",
+            "description": "First calendar day covered, inclusive (YYYY-MM-DD in timeZone)"
+        },
+        "periodEnd": {
+            "type": "string",
+            "format": "date",
+            "description": "Last calendar day covered, inclusive (YYYY-MM-DD in timeZone)"
+        },
+        "timeZone": {
+            "type": "string",
+            "description": "IANA time zone that defines the period's day boundaries, e.g. Europe/Luxembourg"
+        },
+        "entryIds": {
+            "type": "array",
+            "items": { "type": "string" },
+            "uniqueItems": true,
+            "description": "Ids of every TimeEntry covered by this submission"
+        },
+        "totalMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Sum of the covered entries' durations in minutes"
+        },
+        "entriesSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "Lowercase hex SHA-256 of the canonical JSON of the covered entries, as defined by canonicalisationVersion"
+        },
+        "canonicalisationVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Version of the entry canonicalisation. Version 1: a JSON array of {id, projectRef, workPackageRef, start, end} objects, keys in that order, sorted by id, no whitespace, timestamps in UTC with a Z suffix"
+        },
+        "signedPayload": {
+            "type": "string",
+            "description": "The exact string handed to the eID wallet and covered by the signature, recorded verbatim so verification needs no platform"
+        },
+        "signature": {
+            "type": "string",
+            "description": "The signature returned by the eID wallet over signedPayload (base64 or multibase, as the wallet emits it)"
+        },
+        "signedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the person signed"
+        },
+        "supersedesId": {
+            "type": "string",
+            "description": "Id of the earlier TimesheetSubmission for the same period that this one replaces after a reopening"
+        },
+        "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this record was written"
+        }
+    },
+    "required": ["id", "personEName", "periodStart", "periodEnd", "timeZone", "entryIds", "totalMinutes", "entriesSha256", "canonicalisationVersion", "signedPayload", "signature", "signedAt", "createdAt"],
+    "additionalProperties": false
+}
