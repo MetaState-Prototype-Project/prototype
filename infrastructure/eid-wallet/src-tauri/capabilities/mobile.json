@@ -18,6 +18,10 @@
     "process:default",
     "opener:allow-default-urls",
     {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "sms:*" }, { "url": "geo:*" }]
+    },
+    {
       "identifier": "http:default",
       "allow": [{ "url": "https://marketplace.w3ds.metastate.foundation/*" }]
     }
