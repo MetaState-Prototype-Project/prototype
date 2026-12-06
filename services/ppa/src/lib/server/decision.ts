@@ -11,7 +11,7 @@ import {
     type DimensionAnswer,
     type Framework,
     type IdentityLevel,
-    computeAutomatedLevel,
+    computeBaselineLevel,
     computeLevel,
 } from "$lib/levels";
 import { accreditationKey, currentAccreditations } from "./aaas";
@@ -82,10 +82,10 @@ export async function assess(
     track: "full" | "automated" = "full",
 ): Promise<Assessed> {
     const framework = await loadFramework();
-    if (track === "automated" && !framework.automatedReview) {
+    if (track === "automated" && !framework.baseline) {
         throw new DecisionError(
             500,
-            "The certification framework defines no automated track.",
+            "The certification framework defines no baseline.",
         );
     }
 
@@ -115,7 +115,7 @@ export async function assess(
             .filter((d) => d.source === "reviewer")
             .map((d) => d.id),
     );
-    const automatedIds = new Set(framework.automatedReview?.dimensions ?? []);
+    const automatedIds = new Set(framework.baseline?.dimensions ?? []);
     const answers: DimensionAnswer[] = [
         ...derived.map((d) => ({ id: d.id, option: d.option })),
         ...reviewerAnswers.filter((a) => reviewerIds.has(a.id)),
@@ -123,7 +123,7 @@ export async function assess(
 
     const computed =
         track === "automated"
-            ? computeAutomatedLevel(framework, answers, minimumIal)
+            ? computeBaselineLevel(framework, answers, minimumIal)
             : computeLevel(framework, answers, minimumIal);
     if (!computed) throw new DecisionError(500, "No level could be computed.");
 

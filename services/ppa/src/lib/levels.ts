@@ -60,11 +60,12 @@ export interface FrameworkDimension {
 }
 
 /**
- * The automated track: the rows an automated reviewer can establish on its
- * own, and the highest level it may award. Anything above `maxLevel` needs a
- * human reviewer and the full matrix.
+ * The baseline: the few rows that decide every level up to `maxLevel`. Up to
+ * there nothing else is required — an interview, named roles or a reputation
+ * only count from the level above. It is also all the automated reviewer
+ * judges, so it can award up to `maxLevel` on its own.
  */
-export interface AutomatedReviewPolicy {
+export interface BaselinePolicy {
     maxLevel: AccessLevel;
     dimensions: string[];
 }
@@ -73,7 +74,7 @@ export interface Framework {
     frameworkVersion: string;
     levels: { id: AccessLevel; label: string }[];
     identityFloor: Record<AccessLevel, IdentityLevel>;
-    automatedReview?: AutomatedReviewPolicy;
+    baseline?: BaselinePolicy;
     dimensions: FrameworkDimension[];
 }
 
@@ -101,6 +102,11 @@ export interface ComputedLevel {
     blocked: boolean;
     /** Per-dimension satisfied level, for display. */
     perDimension: { id: string; level: number }[];
+    /**
+     * "baseline" when the level comes from the baseline rows alone, because
+     * they support more than the full matrix does.
+     */
+    basis?: "full" | "baseline";
 }
 
 /**
@@ -125,6 +131,24 @@ export interface ComputedLevel {
  * that fails outright, or an anonymous responsible party.
  */
 export function computeLevel(
+    framework: Framework,
+    answers: DimensionAnswer[],
+    minimumIal: IdentityLevel,
+): ComputedLevel {
+    const full = computeMatrixLevel(framework, answers, minimumIal);
+    const base = computeBaselineLevel(framework, answers, minimumIal);
+    if (
+        base?.level &&
+        (full.level === null || levelIndex(base.level) > levelIndex(full.level))
+    ) {
+        // Shown against every row, so the reviewer still sees the full picture.
+        return { ...base, perDimension: full.perDimension, basis: "baseline" };
+    }
+    return { ...full, basis: "full" };
+}
+
+/** The geometric mean over every dimension in `framework`, with the identity floor. */
+function computeMatrixLevel(
     framework: Framework,
     answers: DimensionAnswer[],
     minimumIal: IdentityLevel,
@@ -199,17 +223,17 @@ export function computeLevel(
 }
 
 /**
- * The level the automated track supports: the same geometric mean and
- * identity floor as `computeLevel`, taken over the automated rows only, then
- * capped at the policy's `maxLevel`. Null when the framework defines no
- * automated track.
+ * The level the baseline rows alone support: the same geometric mean and
+ * identity floor, over the baseline dimensions only, capped at its
+ * `maxLevel`. This is what the automated reviewer awards. Null when the
+ * framework defines no baseline.
  */
-export function computeAutomatedLevel(
+export function computeBaselineLevel(
     framework: Framework,
     answers: DimensionAnswer[],
     minimumIal: IdentityLevel,
 ): ComputedLevel | null {
-    const policy = framework.automatedReview;
+    const policy = framework.baseline;
     if (!policy) return null;
 
     const scoped: Framework = {
@@ -218,10 +242,10 @@ export function computeAutomatedLevel(
             policy.dimensions.includes(d.id),
         ),
     };
-    const computed = computeLevel(scoped, answers, minimumIal);
+    const computed = computeMatrixLevel(scoped, answers, minimumIal);
     if (computed.level === null) return computed;
 
     const cap = levelIndex(policy.maxLevel);
     if (levelIndex(computed.level) <= cap) return computed;
-    return { ...computed, level: policy.maxLevel, limiting: "automated-review" };
+    return { ...computed, level: policy.maxLevel, limiting: "baseline" };
 }

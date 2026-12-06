@@ -75,6 +75,12 @@
                         ? `${limitingLabel} is unanswered or fails outright.`
                         : "A dimension is unanswered or fails outright."}
                 </p>
+            {:else if result.basis === "baseline" && !identityCapped}
+                <p class="text-body">
+                    Decided on the baseline rows, which settle every level up to
+                    {framework.baseline?.maxLevel}. Interview, roles, reputation
+                    and the other rows only count above that.
+                </p>
             {:else if identityCapped}
                 <p class="text-body">
                     The assessment supports {result.scoredLevel}, but

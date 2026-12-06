@@ -96,7 +96,7 @@ applicant who follows the W3DS rules is accredited in minutes:
    (`codex exec`, read-only sandbox) read it against the W3DS skill in
    `skills/w3ds`. Codex returns a verdict and findings in a fixed shape.
 3. It checks the app answers at its published https URL.
-4. It judges the framework's automated rows (`automatedReview` in
+4. It judges the framework's baseline rows (`baseline` in
    `config/certification-framework.json`): W3DS compatibility, identity,
    source, the live check and the code review. The identity floor still
    applies, and the result is capped at `maxLevel` (L2).
@@ -110,6 +110,11 @@ code, and a decision a human makes is never overwritten. If Codex or git keeps
 failing, the application is left for a human rather than denied. Automated
 decisions are recorded under `PPA_AUTO_REVIEWER_ENAME`, and a human can
 supersede any of them with a new decision.
+
+The same baseline applies to human reviewers: every level up to L2 is decided
+on those rows alone, so an interview, named roles, a development-method
+declaration, reputation, external certification and key assurance are only
+needed from L3 up.
 
 Applicants follow progress at `/status/<platform eName>`, which is public and
 shows only what the published decision records already contain.

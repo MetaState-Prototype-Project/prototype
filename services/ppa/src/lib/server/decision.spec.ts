@@ -114,7 +114,7 @@ describe("recordDecision", () => {
             computedLevel: "L2",
         });
         expect(assessment.dimensions.map((d) => d.id).sort()).toEqual(
-            [...(framework.automatedReview?.dimensions ?? [])].sort(),
+            [...(framework.baseline?.dimensions ?? [])].sort(),
         );
         expect(
             assessment.dimensions.find((d) => d.id === "code-review")?.note,

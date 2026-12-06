@@ -35,8 +35,8 @@
     "L4": "IAL4",
     "L5": "IAL4"
   },
-  "automatedReview": {
-    "$comment": "The automated track. An application is judged on these rows only, the identity floor still applies, and the result is capped at maxLevel. Anything above maxLevel needs a human reviewer and the full matrix.",
+  "baseline": {
+    "$comment": "The baseline: every level up to maxLevel is decided on these rows alone, so an interview, named roles, a development-method declaration, reputation, external certification and key assurance only count from the level above. The identity floor still applies. It is also everything the automated reviewer judges, so it can award up to maxLevel on its own.",
     "maxLevel": "L2",
     "dimensions": [
       "w3ds-compatibility",

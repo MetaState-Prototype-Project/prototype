@@ -2,7 +2,7 @@ import {
     type DimensionAnswer,
     type Framework,
     type IdentityLevel,
-    computeAutomatedLevel,
+    computeBaselineLevel,
 } from "$lib/levels";
 import { describe, expect, it } from "vitest";
 import frameworkJson from "../../../../config/certification-framework.json";
@@ -147,7 +147,7 @@ function deps(options: {
                 minimumIal: ial,
                 answers,
                 computed: (() => {
-                    const c = computeAutomatedLevel(framework, answers, ial);
+                    const c = computeBaselineLevel(framework, answers, ial);
                     if (!c) throw new Error("no automated track");
                     return c;
                 })(),

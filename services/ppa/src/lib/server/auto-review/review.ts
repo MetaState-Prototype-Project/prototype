@@ -141,8 +141,8 @@ export async function reviewSubmission(
 
     const codePassed = report.verdict === "pass";
     const framework = await deps.framework();
-    const policy = framework.automatedReview;
-    if (!policy) throw new Error("The framework defines no automated track.");
+    const policy = framework.baseline;
+    if (!policy) throw new Error("The framework defines no baseline.");
 
     const answers: DimensionAnswer[] = [
         {
