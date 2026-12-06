@@ -1,5 +1,7 @@
+import { building } from "$app/environment";
 import { json, redirect, type Handle } from "@sveltejs/kit";
 import { isAdminEName } from "$lib/server/allowlist";
+import { startAutoReview } from "$lib/server/auto-review/worker";
 import {
     AUTH_COOKIE_NAME,
     authCookieOptions,
@@ -15,8 +17,15 @@ import {
 
 const PUBLIC_PATHS = new Set(["/login"]);
 
+// The automated reviewer runs alongside the app, when configured — never
+// during a build, which loads this module too.
+if (!building) startAutoReview();
+
 function isPublicPath(pathname: string): boolean {
     if (PUBLIC_PATHS.has(pathname)) return true;
+    // Applicants follow their own application here; it shows only what the
+    // published decision records already say, plus review progress.
+    if (pathname.startsWith("/status/")) return true;
     if (pathname.startsWith("/api/auth")) return true;
     if (pathname.startsWith("/.well-known/")) return true;
     if (pathname.startsWith("/_app")) return true;

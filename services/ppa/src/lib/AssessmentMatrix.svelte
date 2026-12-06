@@ -103,7 +103,12 @@
                     judgements still to make.
                 </p>
                 <p class="mt-0.5 text-xs text-muted">
-                    An unanswered dimension counts as no evidence.
+                    {#if framework.baseline}
+                        Up to {framework.baseline.maxLevel} only the baseline rows
+                        count; the rest matter from the level above.
+                    {:else}
+                        An unanswered dimension counts as no evidence.
+                    {/if}
                 </p>
             {:else if result.blocked && limitingLabel}
                 <p class="text-sm text-body">

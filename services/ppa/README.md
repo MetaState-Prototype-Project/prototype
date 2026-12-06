@@ -85,6 +85,40 @@ const { payload } = await jwtVerify(jws, createLocalJWKSet(jwks));
 `issuerJwksUri` on the stored record points at the right key set. Editing any
 claim — the level above all — invalidates the signature.
 
+## Automated review
+
+With `PPA_AUTO_REVIEW=on`, PPA reviews each new application itself, so an
+applicant who follows the W3DS rules is accredited in minutes:
+
+1. Every minute it queues applications with no decision in force, including
+   reapplications after a denial. Each signed application is reviewed once.
+2. It checks out exactly the commit the applicant signed and has Codex
+   (`codex exec`, read-only sandbox) read it against the W3DS skill in
+   `skills/w3ds`. Codex returns a verdict and findings in a fixed shape.
+3. It checks the app answers at its published https URL.
+4. It judges the framework's baseline rows (`baseline` in
+   `config/certification-framework.json`): W3DS compatibility, identity,
+   source, the live check and the code review. The identity floor still
+   applies, and the result is capped at `maxLevel` (L2).
+5. A pass is granted at the computed level for every requested area; any
+   blocking finding is a denial whose statement lists each fix. The applicant
+   sees the statement in GitW3 and replies by reapplying, which is reviewed
+   automatically again.
+
+Codex only reports. The level math, the cap and the signature are PPA's own
+code, and a decision a human makes is never overwritten. If Codex or git keeps
+failing, the application is left for a human rather than denied. Automated
+decisions are recorded under `PPA_AUTO_REVIEWER_ENAME`, and a human can
+supersede any of them with a new decision.
+
+The same baseline applies to human reviewers: every level up to L2 is decided
+on those rows alone, so an interview, named roles, a development-method
+declaration, reputation, external certification and key assurance are only
+needed from L3 up.
+
+Applicants follow progress at `/status/<platform eName>`, which is public and
+shows only what the published decision records already contain.
+
 ## Notes
 
 - Decisions are **append-only**. A re-decision writes a new record into the

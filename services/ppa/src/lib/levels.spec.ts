@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import frameworkJson from "../../config/certification-framework.json";
 import {
+    computeBaselineLevel,
     computeLevel,
     type DimensionAnswer,
     type Framework,
@@ -123,17 +124,101 @@ describe("computeLevel", () => {
         expect(computeLevel(framework, allAt(5), "IAL1").level).toBeNull();
     });
 
-    it("treats an unanswered dimension as no evidence", () => {
-        const answers = allAt(5).filter((a) => a.id !== "interview");
+    it("treats an unanswered baseline dimension as no evidence", () => {
+        const answers = allAt(5).filter((a) => a.id !== "code-review");
         const result = computeLevel(framework, answers, "IAL4");
         expect(result.level).toBeNull();
         expect(result.blocked).toBe(true);
-        expect(result.limiting).toBe("interview");
+        expect(result.limiting).toBe("code-review");
+    });
+
+    it("needs no interview, roles or reputation up to L2", () => {
+        const baselineOnly = new Set(framework.baseline?.dimensions ?? []);
+        // Only the baseline rows answered, at the level L2 asks of them.
+        const answers = allAt(2).filter((a) => baselineOnly.has(a.id));
+        const result = computeLevel(framework, answers, "IAL3");
+        expect(result.level).toBe("L2");
+        expect(result.basis).toBe("baseline");
+    });
+
+    it("lets weak higher-level rows no longer drag a release below L2", () => {
+        const answers = allAt(2).map((a) =>
+            a.id === "interview" ? pick("interview", 1) : a,
+        );
+        expect(computeLevel(framework, answers, "IAL3").level).toBe("L2");
+    });
+
+    it("still needs the full matrix above L2", () => {
+        const answers = allAt(5).filter((a) => a.id !== "interview");
+        const result = computeLevel(framework, answers, "IAL4");
+        expect(result.level).toBe("L2");
+        expect(result.basis).toBe("baseline");
+        expect(computeLevel(framework, allAt(5), "IAL4").level).toBe("L5");
     });
 
     it("reports every dimension's satisfied level for display", () => {
         const result = computeLevel(framework, allAt(2), "IAL3");
         expect(result.perDimension).toHaveLength(framework.dimensions.length);
         expect(result.perDimension.every((d) => d.level >= 2)).toBe(true);
+    });
+});
+
+describe("computeBaselineLevel", () => {
+    /** Exactly the option at `level`, so a test can name -1 and 2 directly. */
+    const at = (id: string, level: number): DimensionAnswer => {
+        const dimension = framework.dimensions.find((d) => d.id === id);
+        const option = dimension?.options.findIndex((o) => o.level === level) ?? -1;
+        if (option < 0) throw new Error(`${id} has no option at ${level}`);
+        return { id, option };
+    };
+    const identityRow = { IAL1: -1, IAL2: 0, IAL3: 2, IAL4: 5 } as const;
+
+    function automated(
+        ial: keyof typeof identityRow,
+        review: { code: number; live: number },
+    ) {
+        return computeBaselineLevel(
+            framework,
+            [
+                at("w3ds-compatibility", 5),
+                at("source-available", 5),
+                at("identity-assurance", identityRow[ial]),
+                at("code-review", review.code),
+                at("functional-review", review.live),
+                // Rows outside the automated track are ignored, however low.
+                at("interview", 1),
+                at("key-assurance", 0),
+            ],
+            ial,
+        );
+    }
+    const pass = { code: 2, live: 2 };
+
+    it("awards L2 for a passing review by passport-verified actors", () => {
+        expect(automated("IAL3", pass)?.level).toBe("L2");
+    });
+
+    it("caps at the policy's maximum even when the evidence supports more", () => {
+        const result = automated("IAL4", pass);
+        expect(result?.scoredLevel).toBe("L3");
+        expect(result?.level).toBe("L2");
+        expect(result?.limiting).toBe("baseline");
+    });
+
+    it("keeps the identity floor, so IAL2 actors get L0", () => {
+        const result = automated("IAL2", pass);
+        expect(result?.level).toBe("L0");
+        expect(result?.limiting).toBe("identity");
+    });
+
+    it("blocks on blocking findings, an unreachable app or anonymous actors", () => {
+        expect(automated("IAL3", { code: -1, live: 2 })?.blocked).toBe(true);
+        expect(automated("IAL3", { code: 2, live: -1 })?.blocked).toBe(true);
+        expect(automated("IAL1", pass)?.blocked).toBe(true);
+    });
+
+    it("is unavailable when the framework defines no baseline", () => {
+        const { baseline: _, ...manualOnly } = framework;
+        expect(computeBaselineLevel(manualOnly, [], "IAL3")).toBeNull();
     });
 });

@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { error, fail } from "@sveltejs/kit";
 import type { Actions, PageServerLoad } from "./$types";
 import {
@@ -9,13 +8,9 @@ import {
     getAuthors,
     listSubmissions,
 } from "$lib/server/aaas";
-import { storeAccreditation, storeAssessment } from "$lib/server/evault";
-import { jwksUri, signAccreditation } from "$lib/server/jwt";
-import {
-    type Accreditation,
-    type Assessment,
-} from "$lib/server/ontology";
-import { computeLevel, isAccessLevel, type DimensionAnswer } from "$lib/levels";
+import { DecisionError, recordDecision } from "$lib/server/decision";
+import { type Accreditation } from "$lib/server/ontology";
+import { isAccessLevel, type AccessLevel, type DimensionAnswer } from "$lib/levels";
 import { listDomains, validDomains } from "$lib/server/domains";
 import { collectReputation } from "$lib/server/reputation";
 import { deriveAnswers, loadFramework } from "$lib/server/framework";
@@ -161,27 +156,8 @@ export const actions: Actions = {
             return fail(404, { message: "This platform is no longer awaiting review." });
         }
 
-        // A decision approves what the platform asked for, or less. It can
-        // never hand out access the platform never requested, so the grant is
-        // intersected with the request rather than trusted from the form.
-        const askedFor = new Set(submission.requestedDomains);
-        const domains = requested.filter((d) => askedFor.has(d));
-
-        if (decision === "granted" && domains.length === 0) {
-            return fail(400, {
-                message:
-                    submission.requestedDomains.length === 0
-                        ? "This platform has not requested any areas of access, so there is nothing to approve."
-                        : "Approve at least one of the areas this platform requested.",
-                decision,
-                statement,
-                level: rawLevel,
-            });
-        }
-
-        // The matrix arrives as one field per dimension; the derived rows are
-        // recomputed here rather than trusted from the form, so a crafted post
-        // cannot claim evidence the app did not establish.
+        // The matrix arrives as one field per dimension. Derived rows are not
+        // read from the form at all; recordDecision recomputes them.
         const framework = await loadFramework();
         const reviewerAnswers: DimensionAnswer[] = [];
         for (const dimension of framework.dimensions) {
@@ -193,149 +169,27 @@ export const actions: Actions = {
             reviewerAnswers.push({ id: dimension.id, option });
         }
 
-        const level = decision === "granted" ? (rawLevel as string) : null;
-        const accreditationId = randomUUID();
-        const assessmentId = randomUUID();
-
-        const cache = new Map();
-        const roles = accountableActors(submission);
-        const identities = await Promise.all(
-            roles.map(async (actor) => ({
-                ...(await deriveIdentity(actor.ename, cache)),
-                role: actor.role,
-            })),
-        );
-        const minimumIal = minimumIdentity(identities);
-        const reputation = await collectReputation(submission.platformName, identities);
-        const derived = deriveAnswers(framework, {
-            submission,
-            minimumIal,
-            actors: identities,
-            reputation,
-        });
-        const allAnswers = [
-            ...derived.map((d) => ({ id: d.id, option: d.option })),
-            ...reviewerAnswers,
-        ];
-        const computed = computeLevel(framework, allAnswers, minimumIal);
-
-        // An award that differs from the evidence has to say why, so a
-        // divergence between judgement and matrix is never silent.
-        const overrideReason = String(form.get("overrideReason") ?? "").trim();
-        if (
-            decision === "granted" &&
-            level !== computed.level &&
-            !overrideReason
-        ) {
-            return fail(400, {
-                message:
-                    computed.level === null
-                        ? `The assessment supports no level yet. Explain why you are awarding ${level} anyway.`
-                        : `The assessment supports ${computed.level}. Explain why you are awarding ${level} instead.`,
-                decision,
-                statement,
-                level: rawLevel,
-            });
-        }
-        // A version can be refused and reapply, so name the decision this one
-        // replaces instead of leaving the order to be inferred.
-        const applicantResponse =
-            submission.submissionProof.statement.responseToDecision?.trim() || null;
-        const applicantSubmittedAt =
-            submission.submissionProof.statement.issuedAt ?? null;
-        const previous =
-            (await currentAccreditations().catch(
-                () => new Map<string, Accreditation>(),
-            )).get(accreditationKey(ename, submission.version)) ?? null;
-
         try {
-            const jws = await signAccreditation({
-                accreditationId,
-                platformEName: ename,
-                platformName: submission.platformName,
-                platformVersion: submission.version,
-                domains: decision === "granted" ? domains : [],
+            const { accreditation, assessment } = await recordDecision({
+                submission,
                 decision,
-                level,
+                level: decision === "granted" ? (rawLevel as AccessLevel) : null,
+                domains: requested,
                 statement,
+                reviewerAnswers,
                 reviewedByEName: reviewer,
-                submissionEnvelopeId: submission.submissionEnvelopeId,
-                supersedes: previous?.accreditationId ?? null,
-                applicantResponse,
-                frameworkVersion: framework.frameworkVersion,
-                computedLevel: computed.level,
-                minimumIal,
-            });
-
-            const accreditation: Accreditation = {
-                accreditationId,
-                platformEName: ename,
-                platformName: submission.platformName,
-                platformVersion: submission.version,
-                decision,
-                level,
-                domains: decision === "granted" ? domains : [],
-                statement,
-                reviewedByEName: reviewer,
-                issuerJwksUri: jwksUri(),
-                submissionEnvelopeId: submission.submissionEnvelopeId,
-                supersedes: previous?.accreditationId ?? null,
-                applicantResponse,
-                applicantSubmittedAt,
-                frameworkVersion: framework.frameworkVersion,
-                computedLevel: computed.level,
-                minimumIal,
-                assessmentEnvelopeId: "",
-                jws,
-                createdAt: new Date().toISOString(),
-            };
-
-            const assessment: Assessment = {
-                assessmentId,
-                platformEName: ename,
-                platformVersion: submission.version,
-                frameworkVersion: framework.frameworkVersion,
-                dimensions: allAnswers.map((answer) => {
-                    const dimension = framework.dimensions.find(
-                        (d) => d.id === answer.id,
-                    );
-                    const option = dimension?.options[answer.option];
-                    return {
-                        id: answer.id,
-                        answer: option?.label ?? "",
-                        level: option?.level ?? -1,
-                        source: dimension?.source ?? "reviewer",
-                        note: null,
-                    };
-                }),
-                actors: identities.map((actor) => ({
-                    ename: actor.ename,
-                    role: actor.role,
-                    ial: actor.ial,
-                    idDocuments: actor.idDocuments,
-                    attestations: actor.attestations,
-                    verifiedAttesters: actor.verifiedAttesters,
-                    overridden: false,
-                    note: actor.error ?? null,
-                })),
-                minimumIal,
-                computedLevel: computed.level,
-                limitingDimension: computed.limiting,
-                awardedLevel: level as Assessment["awardedLevel"],
-                overrideReason: overrideReason || null,
-                reviewedByEName: reviewer,
-                createdAt: new Date().toISOString(),
-            };
-            // Findings first: the certificate cites the assessment, so the
-            // evidence must exist before anything points at it.
-            const assessmentEnvelopeId = await storeAssessment(assessment);
-
-            await storeAccreditation({
-                ...accreditation,
-                assessmentEnvelopeId,
+                overrideReason: String(form.get("overrideReason") ?? ""),
             });
             return { issued: accreditation, assessment };
         } catch (err) {
+            if (err instanceof DecisionError) {
+                return fail(err.status, {
+                    message: err.message,
+                    decision,
+                    statement,
+                    level: rawLevel,
+                });
+            }
             console.error("[ppa] failed issuing accreditation:", err);
             return fail(500, {
                 message: "Something went wrong issuing the decision. Try again.",
