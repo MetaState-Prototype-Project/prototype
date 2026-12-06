@@ -9,6 +9,7 @@ import frameworkJson from "../../../../config/certification-framework.json";
 import type { Assessed, DecisionInput } from "../decision";
 import type { Submission } from "../ontology";
 import type { CodexReport } from "./codex";
+import type { OntologyOutcome } from "./ontology-review";
 import { type ReviewDeps, composeStatement, reviewSubmission } from "./review";
 
 const framework = frameworkJson as unknown as Framework;
@@ -87,8 +88,10 @@ function deps(options: {
     decided?: boolean;
     current?: boolean;
     identityError?: string;
+    ontologies?: OntologyOutcome;
 }) {
     const recorded: DecisionInput[] = [];
+    const rechecks: boolean[] = [];
     const identityRow = { IAL1: -1, IAL2: 0, IAL3: 2, IAL4: 5 } as const;
     const ial = options.ial ?? "IAL3";
     let cleanedUp = false;
@@ -104,6 +107,8 @@ function deps(options: {
         }),
         rules: async () => "rules",
         prompt: () => "prompt",
+        ontologies: async () =>
+            options.ontologies ?? { registered: [], merged: [], blocking: [] },
         codex: async () => options.report ?? PASS,
         assess: async (_s, reviewerAnswers) => {
             const answers: DimensionAnswer[] = [
@@ -145,14 +150,17 @@ function deps(options: {
                 })(),
             } satisfies Assessed;
         },
-        decided: async () => options.decided ?? false,
+        decided: async (_s, recheck) => {
+            rechecks.push(recheck);
+            return options.decided ?? false;
+        },
         current: async () => options.current ?? true,
         record: async (input) => {
             recorded.push(input);
             return {} as never;
         },
     };
-    return { d, recorded, cleanedUp: () => cleanedUp };
+    return { d, recorded, rechecks, cleanedUp: () => cleanedUp };
 }
 
 describe("reviewSubmission", () => {
@@ -258,12 +266,71 @@ describe("reviewSubmission", () => {
         expect(recorded).toHaveLength(0);
     });
 
+    it("tells the decision guard when it is a recheck", async () => {
+        const { d, rechecks } = deps({});
+        await reviewSubmission(submission(), d);
+        await reviewSubmission(submission(), d, { recheck: true });
+        expect(rechecks).toEqual([false, true]);
+    });
+
     it("never overwrites a decision a human made while Codex was reading", async () => {
         const { d, recorded } = deps({ decided: true });
         const outcome = await reviewSubmission(submission(), d);
 
         expect(outcome.status).toBe("skipped");
         expect(recorded).toHaveLength(0);
+    });
+
+    it("grants the domain of an ontology merged during the review", async () => {
+        const { d, recorded } = deps({
+            ontologies: {
+                registered: [
+                    { id: "x", title: "Shipment", domain: "mobility" },
+                ],
+                merged: [
+                    {
+                        number: 7,
+                        url: "https://github.com/o/r/pull/7",
+                        titles: ["Shipment"],
+                    },
+                ],
+                blocking: [],
+            },
+        });
+        const outcome = await reviewSubmission(submission(), d);
+
+        expect(outcome.status).toBe("granted");
+        expect(recorded[0].domains).toEqual(["identity", "mobility"]);
+        expect(recorded[0].submission.requestedDomains).toEqual([
+            "identity",
+            "mobility",
+        ]);
+        expect(recorded[0].statement).toContain(
+            "https://github.com/o/r/pull/7 (Shipment) passed the automated ontology review",
+        );
+    });
+
+    it("denies while a requested ontology is still unregistered", async () => {
+        const { d, recorded } = deps({
+            ontologies: {
+                registered: [],
+                merged: [],
+                blocking: [
+                    {
+                        rule: "Ontology registration",
+                        file: "",
+                        line: null,
+                        problem:
+                            "Shipment is proposed in a pull request that does not pass yet.",
+                        fix: "Fix what the review lists, then reapply.",
+                    },
+                ],
+            },
+        });
+        const outcome = await reviewSubmission(submission(), d);
+
+        expect(outcome.status).toBe("denied");
+        expect(recorded[0].statement).toContain("[Ontology registration]");
     });
 
     it("cleans up the checkout even when Codex fails", async () => {

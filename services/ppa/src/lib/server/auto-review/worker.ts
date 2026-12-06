@@ -15,7 +15,10 @@ import {
     autoReviewerEName,
     codexBin,
     codexModel,
+    ghBin,
     gitAuthHeader,
+    ontologyPrReviewEnabled,
+    ontologyRepository,
     repositoryBaseUrl,
 } from "../env";
 import { loadFramework } from "../framework";
@@ -23,7 +26,15 @@ import type { Accreditation, Submission } from "../ontology";
 import { submissionSupersedesDecision } from "../submission-proof";
 import { checkoutCommit } from "./checkout";
 import { runCodex } from "./codex";
-import { buildPrompt, loadRules } from "./prompt";
+import { ghCli } from "./github";
+import {
+    type OntologyDeps,
+    PullReviewStore,
+    reviewOntologies,
+    watchPullRequests,
+} from "./ontology-review";
+import { buildPrompt, loadOntologyRules, loadRules } from "./prompt";
+import { openRegistry } from "./registry";
 import { type ReviewDeps, reviewSubmission } from "./review";
 import { JobStore, jobKey, newJob } from "./state";
 
@@ -32,6 +43,8 @@ const FIRST_POLL_MS = 5_000;
 const CODEX_TIMEOUT_MS = 15 * 60_000;
 /** A job that fails this many times goes to a human instead of retrying. */
 const MAX_ATTEMPTS = 3;
+/** How often ontology pull requests with changes asked of them are re-checked. */
+const WATCH_MS = 5 * 60_000;
 
 export function jobStore(): JobStore {
     return new JobStore(autoReviewDir());
@@ -51,9 +64,32 @@ function inForce(
     );
 }
 
-function productionDeps(): ReviewDeps {
+const codex = (dir: string, prompt: string) =>
+    runCodex({
+        bin: codexBin(),
+        model: codexModel() || undefined,
+        dir,
+        prompt,
+        timeoutMs: CODEX_TIMEOUT_MS,
+    });
+
+function ontologyDeps(): OntologyDeps {
+    const repository = ontologyRepository();
     return {
-        reviewer: autoReviewerEName(),
+        pullRequests: ontologyPrReviewEnabled(),
+        registry: () => openRegistry(repository),
+        github: () => ghCli(ghBin(), repository),
+        rules: () => loadOntologyRules(),
+        codex,
+        store: new PullReviewStore(autoReviewDir()),
+    };
+}
+
+function productionDeps(): ReviewDeps {
+    const reviewer = autoReviewerEName();
+    const ontologies = ontologyDeps();
+    return {
+        reviewer,
         framework: loadFramework,
         checkout: (submission) => {
             const baseUrl = repositoryBaseUrl();
@@ -68,14 +104,8 @@ function productionDeps(): ReviewDeps {
         },
         rules: () => loadRules(),
         prompt: buildPrompt,
-        codex: (dir, prompt) =>
-            runCodex({
-                bin: codexBin(),
-                model: codexModel() || undefined,
-                dir,
-                prompt,
-                timeoutMs: CODEX_TIMEOUT_MS,
-            }),
+        codex,
+        ontologies: (submission) => reviewOntologies(submission, ontologies),
         assess: (submission, answers) =>
             assess(submission, answers, "automated"),
         current: async (submission) => {
@@ -84,8 +114,16 @@ function productionDeps(): ReviewDeps {
             );
             return !!latest && jobKey(latest) === jobKey(submission);
         },
-        decided: async (submission) =>
-            inForce(submission, await currentAccreditations()),
+        decided: async (submission, recheck) => {
+            const decisions = await currentAccreditations();
+            if (!inForce(submission, decisions)) return false;
+            const decision = decisions.get(
+                accreditationKey(submission.ename, submission.version),
+            );
+            // A recheck may replace the reviewer's own decision, never a
+            // human's.
+            return !(recheck && decision?.reviewedByEName === reviewer);
+        },
         record: recordDecision,
     };
 }
@@ -138,11 +176,14 @@ export async function processQueue(
         };
         await store.put(started);
         try {
-            const outcome = await reviewSubmission(submission, deps);
+            const outcome = await reviewSubmission(submission, deps, {
+                recheck: !!job.recheck,
+            });
             await store.put({
                 ...started,
                 finishedAt: new Date().toISOString(),
                 error: null,
+                recheck: false,
                 ...(outcome.status === "skipped"
                     ? { status: "skipped" as const }
                     : {
@@ -187,13 +228,25 @@ export function startAutoReview(): void {
 
     const store = jobStore();
     const deps = productionDeps();
+    const ontologies = ontologyDeps();
     let busy = false;
+    let lastWatch = 0;
 
     const tick = async () => {
         if (busy) return;
         busy = true;
         try {
             await enqueueUndecided(store);
+            if (Date.now() - lastWatch >= WATCH_MS) {
+                lastWatch = Date.now();
+                const waiting = await watchPullRequests(ontologies);
+                const n = await store.recheck(waiting);
+                if (n > 0) {
+                    console.info(
+                        `[ppa/auto-review] re-queued ${n} application(s) whose ontology pull request merged`,
+                    );
+                }
+            }
             await processQueue(store, deps);
         } catch (error) {
             console.error("[ppa/auto-review] tick failed:", error);

@@ -74,6 +74,30 @@ describe("JobStore", () => {
         expect((await store.get(done.key))?.status).toBe("granted");
     });
 
+    it("re-queues only denials for a recheck", async () => {
+        const denied = {
+            ...newJob(submission("@a", "sig-1")),
+            status: "denied" as const,
+            attempts: 1,
+        };
+        const granted = {
+            ...newJob(submission("@b", "sig-2")),
+            status: "granted" as const,
+        };
+        await store.put(denied);
+        await store.put(granted);
+
+        expect(
+            await store.recheck([denied.key, granted.key, "f".repeat(64)]),
+        ).toBe(1);
+        expect(await store.get(denied.key)).toMatchObject({
+            status: "queued",
+            recheck: true,
+            attempts: 0,
+        });
+        expect((await store.get(granted.key))?.status).toBe("granted");
+    });
+
     it("refuses keys that are not job hashes", async () => {
         await expect(store.get("../../etc/passwd")).resolves.toBeNull();
         await expect(

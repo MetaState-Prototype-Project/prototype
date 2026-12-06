@@ -137,3 +137,22 @@ export function codexModel(): string {
 export function gitAuthHeader(): string {
     return raw("PPA_GIT_AUTH_HEADER");
 }
+
+/**
+ * Whether the automated reviewer may review and merge ontology pull requests
+ * that an application depends on. Needs a `gh` login with merge rights on
+ * the ontology repository; left off, unregistered ontologies are reported to
+ * the applicant and nothing is touched on GitHub.
+ */
+export function ontologyPrReviewEnabled(): boolean {
+    return raw("PPA_ONTOLOGY_PRS") === "on";
+}
+
+/** The GitHub repository that holds services/ontology/schemas, as owner/name. */
+export function ontologyRepository(): string {
+    return raw("PPA_ONTOLOGY_REPO") || "MetaState-Prototype-Project/prototype";
+}
+
+export function ghBin(): string {
+    return raw("PPA_GH_BIN") || "gh";
+}

@@ -117,6 +117,29 @@ on those rows alone, so an interview, named roles, a development-method
 declaration, reputation, external certification and key assurance are only
 needed from L3 up.
 
+### Ontology pull requests
+
+Every requested ontology must be in the registry on main. With
+`PPA_ONTOLOGY_PRS=on` and `gh` logged in with merge rights, the reviewer looks
+for the open pull request that adds a missing one and reviews it first:
+
+1. Exact rules are checked in code: only plain schema files under
+   `services/ontology/schemas`, draft-07, a fresh UUIDv4, a published domain,
+   a PascalCase title the file is named after, a closed schema with every field
+   described, and for changed schemas no new required fields, removals,
+   renames or changes of meaning. A pull request that breaks one never reaches
+   Codex.
+2. Codex reviews the schemas against `skills/w3ds/reference/ontology-design.md`
+   in a checkout of the registry as it would be after the merge, so it can
+   spot duplicates and naming that differs from the registry's.
+3. A pass that is mergeable with no failing checks is squash-merged, pinned to
+   the reviewed commit. Otherwise the fixes are posted on the pull request.
+
+Pull requests it asked changes of are checked again every five minutes. A new
+push is reviewed again, and once one merges (by the reviewer or anyone else)
+the applications denied for want of it are reviewed again automatically. A
+recheck may replace the reviewer's own denial, never a human's decision.
+
 Applicants follow progress at `/status/<platform eName>`, which is public and
 shows only what the published decision records already contain.
 
