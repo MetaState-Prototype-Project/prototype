@@ -10,6 +10,7 @@ import { get } from "svelte/store";
 import AuthDrawer from "./components/AuthDrawer.svelte";
 import LoggedInDrawer from "./components/LoggedInDrawer.svelte";
 import RevealDrawer from "./components/RevealDrawer.svelte";
+import ScannedItemDrawer from "./components/ScannedItemDrawer.svelte";
 import SigningDrawer from "./components/SigningDrawer.svelte";
 import SocialBindingDrawer from "./components/SocialBindingDrawer.svelte";
 import { createScanLogic } from "./scanLogic";
@@ -24,6 +25,7 @@ const {
     hostname,
     codeScannedDrawerOpen,
     loggedInDrawerOpen,
+    scannedItem,
     signingDrawerOpen,
     scannedData,
     loading,
@@ -125,6 +127,11 @@ function handleLoggedInDrawerConfirm() {
     goto("/main").then(() => {
         startScan();
     });
+}
+
+function handleScannedItemClose() {
+    scannedItem.set(null);
+    startScan();
 }
 
 function handleLoggedInDrawerOpenChange(value: boolean) {
@@ -258,6 +265,8 @@ function handleSocialBindingOpenChange(value: boolean) {
     onReveal={handleRevealVote}
     onOpenChange={handleRevealDrawerOpenChange}
 />
+
+<ScannedItemDrawer item={$scannedItem} onClose={handleScannedItemClose} />
 
 <SocialBindingDrawer
     isOpen={$socialBindingDrawerOpen}

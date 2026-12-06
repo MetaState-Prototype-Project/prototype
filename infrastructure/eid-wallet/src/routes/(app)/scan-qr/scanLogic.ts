@@ -20,6 +20,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import axios from "axios";
 import { type Writable, get, writable } from "svelte/store";
 import { authenticate } from "wallet-sdk";
+import { type ScannedItem, scannedItemFor, textItem } from "./scannedItem";
 
 import type { GlobalState } from "$lib/global";
 import {
@@ -84,6 +85,8 @@ interface ScanStores {
     session: Writable<string | null>;
     codeScannedDrawerOpen: Writable<boolean>;
     loggedInDrawerOpen: Writable<boolean>;
+    /** A scanned QR that is not a wallet request, shown until dismissed. */
+    scannedItem: Writable<ScannedItem | null>;
     signingDrawerOpen: Writable<boolean>;
     scannedData: Writable<Scanned | undefined>;
     scanning: Writable<boolean>;
@@ -171,6 +174,7 @@ export function createScanLogic({
     const session = writable<string | null>(null);
     const codeScannedDrawerOpen = writable(false);
     const loggedInDrawerOpen = writable(false);
+    const scannedItem = writable<ScannedItem | null>(null);
     const signingDrawerOpen = writable(false);
     const scannedData = writable<Scanned | undefined>(undefined);
     const scanning = writable(false);
@@ -239,6 +243,7 @@ export function createScanLogic({
             if (
                 get(codeScannedDrawerOpen) ||
                 get(loggedInDrawerOpen) ||
+                get(scannedItem) !== null ||
                 get(signingDrawerOpen) ||
                 get(isRevealRequest) ||
                 get(socialBindingDrawerOpen)
@@ -260,7 +265,10 @@ export function createScanLogic({
                 .then((res) => {
                     scannedData.set(res);
                     const content = res.content;
-                    if (content.startsWith("w3ds://social_binding")) {
+                    const item = scannedItemFor(content);
+                    if (item) {
+                        scannedItem.set(item);
+                    } else if (content.startsWith("w3ds://social_binding")) {
                         handleSocialBindingRequest(content).catch((err) => {
                             console.error(
                                 "[SocialBinding] unhandled error:",
@@ -309,9 +317,9 @@ export function createScanLogic({
                                 error,
                             );
                         }
-                        handleAuthRequest(content);
+                        handleScannedAuthRequest(content);
                     } else {
-                        handleAuthRequest(content);
+                        handleScannedAuthRequest(content);
                     }
                 })
                 .catch((error) => {
@@ -544,6 +552,15 @@ export function createScanLogic({
             authError.set(errorMessage);
         } finally {
             authLoading.set(false);
+        }
+    }
+
+    /** A scan that looked like ours but is not a valid auth link is shown as text. */
+    function handleScannedAuthRequest(content: string) {
+        try {
+            handleAuthRequest(content);
+        } catch {
+            scannedItem.set(textItem(content));
         }
     }
 
@@ -1709,6 +1726,7 @@ export function createScanLogic({
             session,
             codeScannedDrawerOpen,
             loggedInDrawerOpen,
+            scannedItem,
             signingDrawerOpen,
             scannedData,
             scanning,
