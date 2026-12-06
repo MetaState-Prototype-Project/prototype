@@ -164,7 +164,7 @@ export function changesComment(
         `${application} depends on this pull request. It can be merged automatically once these are fixed:`,
         ...(summary ? [summary] : []),
         findings.map((f, i) => formatFinding(f, i + 1)).join("\n"),
-        "Push the fixes to this branch. It is reviewed again the next time an application that needs it is reviewed.",
+        "Push the fixes to this branch. Each push is reviewed again within a few minutes, and the pull request is merged as soon as it passes.",
         SIGNATURE,
     ].join("\n\n");
 }
@@ -288,14 +288,25 @@ async function settledState(deps: OntologyDeps, number: number) {
     return state;
 }
 
+/**
+ * Posts `body` unless a comment about the same thing was posted already. The
+ * key is what the comment says, not its wording, so rewording a comment
+ * template never re-posts on every pull request being watched.
+ */
 async function commentOnce(
     deps: OntologyDeps,
     record: PullRecord,
+    about: unknown,
     body: string,
 ): Promise<void> {
-    const key = hash(body);
+    const key = `f:${hash(JSON.stringify(about))}`;
     if (record.comments.includes(key)) return;
-    await deps.github().comment(record.number, body);
+    // Records from before these keys hold hashes of comment bodies, which
+    // can no longer be compared. Their last comment stands for what it said.
+    const legacy =
+        record.comments.length > 0 &&
+        !record.comments.some((c) => c.startsWith("f:"));
+    if (!legacy) await deps.github().comment(record.number, body);
     record.comments.push(key);
     await deps.store.put(record);
 }
@@ -358,6 +369,7 @@ async function reviewPull(
         await commentOnce(
             deps,
             record,
+            { changes: findings },
             changesComment(application, null, findings),
         );
         return { status: "changes", findings };
@@ -387,6 +399,7 @@ async function reviewPull(
         await commentOnce(
             deps,
             record,
+            { changes: findings },
             changesComment(application, report.summary, findings),
         );
         return { status: "changes", findings };
@@ -398,7 +411,12 @@ async function reviewPull(
     );
     record.watching = false;
     await deps.store.put(record);
-    await commentOnce(deps, record, mergedComment(application, report));
+    await commentOnce(
+        deps,
+        record,
+        { merged: commit },
+        mergedComment(application, report),
+    );
     return { status: "merged" };
 }
 

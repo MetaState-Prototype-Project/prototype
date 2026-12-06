@@ -365,6 +365,55 @@ describe("reviewOntologies", () => {
         expect(second.calls.comments).toEqual([]);
     });
 
+    it("keeps quiet on records whose comment predates the findings key", async () => {
+        const options = {
+            heads: { sha12: { [`${DIR}/shipment.json`]: shipmentFile } },
+            pulls: [pull(12)],
+            files: { 12: addsShipment() },
+            report: {
+                ...PASS,
+                verdict: "fail" as const,
+                blocking: [
+                    {
+                        rule: "Naming",
+                        file: "",
+                        line: null,
+                        problem: "p",
+                        fix: "f",
+                    },
+                ],
+            },
+        };
+        const { deps, calls } = setup(options);
+        await deps.store.put({
+            ...(await deps.store.get(12)),
+            comments: ["0".repeat(64)],
+        });
+        await reviewOntologies(submission([NEW_ID]), deps);
+        expect(calls.comments).toEqual([]);
+
+        // New findings after that are posted as usual.
+        const next = setup({
+            ...options,
+            heads: { sha12b: { [`${DIR}/shipment.json`]: shipmentFile } },
+            commits: { 12: "sha12b" },
+            report: {
+                ...options.report,
+                blocking: [
+                    {
+                        rule: "Naming",
+                        file: "",
+                        line: null,
+                        problem: "q",
+                        fix: "f",
+                    },
+                ],
+            },
+        });
+        await reviewOntologies(submission([NEW_ID]), next.deps);
+        expect(next.calls.comments).toHaveLength(1);
+    });
+
     it("never sends a pull request that breaks an exact rule to Codex", async () => {
         const { deps, calls, codexRuns } = setup({
             heads: { sha12: { [`${DIR}/package.json`]: shipmentFile } },
