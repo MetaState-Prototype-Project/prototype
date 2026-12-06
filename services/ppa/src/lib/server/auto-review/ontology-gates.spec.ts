@@ -177,6 +177,24 @@ describe("checkSchemaChanges", () => {
         ]);
     });
 
+    it("accepts a field that refers to a described definition", () => {
+        const withRef = {
+            ...shipment,
+            properties: {
+                ...shipment.properties,
+                window: { $ref: "#/definitions/window" },
+                other: { $ref: "#/definitions/bare" },
+            },
+            definitions: {
+                window: { type: "object", description: "When it may arrive" },
+                bare: { type: "object" },
+            },
+        };
+        expect(rules([added("shipment.json", withRef)])).toEqual([
+            "These fields have no description: other.",
+        ]);
+    });
+
     it("wants the file named after the title", () => {
         expect(
             rules([

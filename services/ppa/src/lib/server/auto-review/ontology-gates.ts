@@ -61,6 +61,23 @@ export function publishedDomains(main: Map<string, SchemaEntry>): Set<string> {
     );
 }
 
+const hasText = (value: unknown) =>
+    typeof value === "string" && value.trim() !== "";
+
+/**
+ * A field explains itself, or points with a local $ref at a definition that
+ * does: in draft-07 a $ref's siblings are ignored, so that is where the
+ * description of a shared shape lives.
+ */
+function described(schema: Json, property: Json | undefined): boolean {
+    if (!property) return false;
+    if (hasText(property.description)) return true;
+    const ref = typeof property.$ref === "string" ? property.$ref : "";
+    const name = ref.match(/^#\/definitions\/([^/]+)$/)?.[1];
+    const definitions = schema.definitions as Record<string, Json> | undefined;
+    return !!name && hasText(definitions?.[name]?.description);
+}
+
 /** What a field means is its type, format and target; none of them may change. */
 function meaning(property: Json): string {
     return JSON.stringify([
@@ -241,11 +258,7 @@ export function checkSchemaChanges(
                 );
             }
             const undescribed = Object.entries(props)
-                .filter(
-                    ([, p]) =>
-                        typeof p?.description !== "string" ||
-                        !p.description.trim(),
-                )
+                .filter(([, p]) => !described(head, p))
                 .map(([name]) => name);
             if (undescribed.length > 0) {
                 add(
@@ -329,11 +342,7 @@ export function checkSchemaChanges(
         }
         const undescribed = Object.keys(after)
             .filter((k) => !(k in before))
-            .filter(
-                (k) =>
-                    typeof after[k]?.description !== "string" ||
-                    !String(after[k].description).trim(),
-            );
+            .filter((k) => !described(head, after[k]));
         if (undescribed.length > 0) {
             add(
                 file,
