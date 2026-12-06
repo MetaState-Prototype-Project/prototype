@@ -95,12 +95,13 @@ applicant who follows the W3DS rules is accredited in minutes:
 2. It checks out exactly the commit the applicant signed and has Codex
    (`codex exec`, read-only sandbox) read it against the W3DS skill in
    `skills/w3ds`. Codex returns a verdict and findings in a fixed shape.
-3. It checks the app answers at its published https URL.
-4. It judges the framework's baseline rows (`baseline` in
+3. It judges the framework's baseline rows (`baseline` in
    `config/certification-framework.json`): W3DS compatibility, identity,
-   source, the live check and the code review. The identity floor still
+   source and the code review. The app is not expected to be live, since PPA
+   approval is what lets a release be deployed, and the Awareness Protocol
+   (webhooks) is optional. The identity floor still
    applies, and the result is capped at `maxLevel` (L2).
-5. A pass is granted at the computed level for every requested area; any
+4. A pass is granted at the computed level for every requested area; any
    blocking finding is a denial whose statement lists each fix. The applicant
    sees the statement in GitW3 and replies by reapplying, which is reviewed
    automatically again.

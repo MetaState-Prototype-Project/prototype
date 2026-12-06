@@ -23,7 +23,7 @@ vi.mock("./review", () => ({
     reviewSubmission: () => reviewImpl(),
 }));
 
-const { enqueueUndecided, probeUrl, processQueue } = await import("./worker");
+const { enqueueUndecided, processQueue } = await import("./worker");
 
 const submission = (ename: string, signature: string) =>
     ({
@@ -33,31 +33,6 @@ const submission = (ename: string, signature: string) =>
         version: "1.0.0",
         submissionProof: { signature },
     }) as unknown as Submission;
-
-describe("probeUrl", () => {
-    it("only fetches public https addresses", async () => {
-        expect(await probeUrl("http://demo.example")).toMatchObject({
-            reachable: false,
-            detail: "the URL must use https",
-        });
-        for (const host of [
-            "127.0.0.1",
-            "10.1.2.3",
-            "192.168.0.4",
-            "169.254.169.254",
-            "[::1]",
-            // URL normalises these to ::ffff:7f00:1 and ::ffff:a00:1.
-            "[::ffff:127.0.0.1]",
-            "[::ffff:10.0.0.1]",
-        ]) {
-            expect(await probeUrl(`https://${host}/`)).toMatchObject({
-                reachable: false,
-                detail: "the host is not a public address",
-            });
-        }
-        expect((await probeUrl("not a url")).reachable).toBe(false);
-    });
-});
 
 describe("the queue", () => {
     let dir: string;

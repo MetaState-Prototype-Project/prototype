@@ -83,7 +83,6 @@ const FAIL: CodexReport = {
  */
 function deps(options: {
     report?: CodexReport;
-    reachable?: boolean;
     ial?: IdentityLevel;
     decided?: boolean;
     current?: boolean;
@@ -106,13 +105,6 @@ function deps(options: {
         rules: async () => "rules",
         prompt: () => "prompt",
         codex: async () => options.report ?? PASS,
-        probe: async () =>
-            options.reachable === false
-                ? { reachable: false, detail: "no answer within 10 seconds" }
-                : {
-                      reachable: true,
-                      detail: "GET https://demo.example/ answered 200",
-                  },
         assess: async (_s, reviewerAnswers) => {
             const answers: DimensionAnswer[] = [
                 {
@@ -164,7 +156,7 @@ function deps(options: {
 }
 
 describe("reviewSubmission", () => {
-    it("grants L2 to a passing, reachable release by passport-verified actors", async () => {
+    it("grants L2 to a passing release by passport-verified actors", async () => {
         const { d, recorded, cleanedUp } = deps({});
         const outcome = await reviewSubmission(submission(), d);
 
@@ -185,11 +177,6 @@ describe("reviewSubmission", () => {
                 id: "code-review",
                 option: option("code-review", 2),
                 note: PASS.summary,
-            },
-            {
-                id: "functional-review",
-                option: option("functional-review", 2),
-                note: "GET https://demo.example/ answered 200",
             },
         ]);
         expect(input.statement).toContain("Automated review: granted L2.");
@@ -226,12 +213,14 @@ describe("reviewSubmission", () => {
         );
     });
 
-    it("denies an unreachable app even when the code passes", async () => {
-        const { d, recorded } = deps({ reachable: false });
-        const outcome = await reviewSubmission(submission(), d);
+    it("never asks for a live app, since approval is what allows deployment", async () => {
+        const { d, recorded } = deps({});
+        await reviewSubmission(submission({ url: "" }), d);
 
-        expect(outcome.status).toBe("denied");
-        expect(recorded[0].statement).toContain("[Live app]");
+        expect(recorded[0].decision).toBe("granted");
+        expect(recorded[0].reviewerAnswers.map((a) => a.id)).toEqual([
+            "code-review",
+        ]);
     });
 
     it("denies anonymous releases with the identity fix", async () => {
@@ -299,12 +288,12 @@ describe("composeStatement", () => {
             summary: "Two problems.",
             blocking: [
                 FAIL.blocking[0],
-                { ...FAIL.blocking[0], file: "", line: null, rule: "Live app" },
+                { ...FAIL.blocking[0], file: "", line: null, rule: "Identity" },
             ],
             advisories: [],
         });
         expect(statement).toMatch(
-            /1\. \[eVault is the source of truth\][\s\S]*2\. \[Live app\] —/,
+            /1\. \[eVault is the source of truth\][\s\S]*2\. \[Identity\] —/,
         );
     });
 });

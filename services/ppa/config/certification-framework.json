@@ -1,6 +1,6 @@
 {
   "$comment": "The PPA application certification matrix, transcribed from 'Post-Platforms Certification Framework — Application Certification Framework Concept v2'. The document calls its quantitative thresholds provisional policy parameters, so this file is versioned and every assessment records the version that judged it. Each dimension lists its distinct requirement texts; `level` is the highest certification level that requirement satisfies, so a repeated requirement collapses to one option. `source: derived` means the app answers the row itself, from the release proof, the actors’ binding documents or signed eReputation references.",
-  "frameworkVersion": "4",
+  "frameworkVersion": "5",
   "levels": [
     {
       "id": "L0",
@@ -36,13 +36,12 @@
     "L5": "IAL4"
   },
   "baseline": {
-    "$comment": "The baseline: every level up to maxLevel is decided on these rows alone, so an interview, named roles, a development-method declaration, reputation, external certification and key assurance only count from the level above. The identity floor still applies. It is also everything the automated reviewer judges, so it can award up to maxLevel on its own.",
+    "$comment": "The baseline: every level up to maxLevel is decided on these rows alone, so an interview, named roles, a development-method declaration, reputation, external certification and key assurance only count from the level above. The identity floor still applies. It is also everything the automated reviewer judges, so it can award up to maxLevel on its own. Functional review is not in it: PPA approval is what lets a release be deployed, so there is no live app to try before the decision.",
     "maxLevel": "L2",
     "dimensions": [
       "w3ds-compatibility",
       "identity-assurance",
       "source-available",
-      "functional-review",
       "code-review"
     ]
   },

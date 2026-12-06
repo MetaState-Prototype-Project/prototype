@@ -1,7 +1,10 @@
 /**
  * One automated review: check out the signed commit, have Codex read it
- * against the W3DS rules, check the live app answers, then grant up to the
- * automated track's ceiling or deny with a fix list.
+ * against the W3DS rules, then grant up to the automated track's ceiling or
+ * deny with a fix list.
+ *
+ * The app is not expected to be live: PPA approval is what lets a release be
+ * deployed, so a review can only ever be of the code.
  */
 
 import type { DimensionAnswer, Framework } from "$lib/levels";
@@ -18,7 +21,6 @@ export interface ReviewDeps {
     rules(): Promise<string>;
     prompt(submission: Submission, rules: string): string;
     codex(dir: string, prompt: string): Promise<CodexReport>;
-    probe(url: string): Promise<{ reachable: boolean; detail: string }>;
     assess(
         submission: Submission,
         answers: DimensionAnswer[],
@@ -74,7 +76,9 @@ export function composeStatement(options: {
 
     if (decision === "granted") {
         parts.push(`Automated review: granted ${level}.`, summary);
-        if (limiting === "identity") {
+        // At the ceiling the identity floor is not what holds it back, even
+        // when it caps the same level the policy would.
+        if (limiting === "identity" && level !== maxLevel) {
             parts.push(
                 `Your level is capped by identity assurance. Every accountable person on this release needs a passport-verified identity in the eID wallet to reach L1 and L2. Once they have one, reapply from the W3DS tab in GitW3 and you will be reviewed for up to ${maxLevel} automatically.`,
             );
@@ -112,22 +116,9 @@ export async function reviewSubmission(
         await checkout.cleanup();
     }
 
-    const live = submission.url
-        ? await deps.probe(submission.url)
-        : { reachable: false, detail: "No URL is published for the app." };
-
     // Problems PPA establishes itself are reported the same way as Codex's,
     // so the applicant gets one list of everything to fix.
     const blocking = [...report.blocking];
-    if (!live.reachable) {
-        blocking.push({
-            rule: "Live app",
-            file: "",
-            line: null,
-            problem: `The app did not answer at its published URL (${submission.url || "none"}): ${live.detail}`,
-            fix: "Deploy the release and publish a reachable https URL for it in your platform profile.",
-        });
-    }
     if (submission.requestedDomains.length === 0) {
         blocking.push({
             rule: "Requested access",
@@ -149,15 +140,6 @@ export async function reviewSubmission(
             id: "code-review",
             option: optionAt(framework, "code-review", codePassed ? 2 : -1),
             note: report.summary,
-        },
-        {
-            id: "functional-review",
-            option: optionAt(
-                framework,
-                "functional-review",
-                live.reachable ? 2 : -1,
-            ),
-            note: live.detail,
         },
     ];
     const assessed = await deps.assess(submission, answers);

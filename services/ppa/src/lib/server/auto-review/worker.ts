@@ -3,8 +3,6 @@
  * them one at a time, and keep the job ledger the status page reads.
  */
 
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
 import {
     accreditationKey,
     currentAccreditations,
@@ -32,7 +30,6 @@ import { JobStore, jobKey, newJob } from "./state";
 const POLL_MS = 60_000;
 const FIRST_POLL_MS = 5_000;
 const CODEX_TIMEOUT_MS = 15 * 60_000;
-const PROBE_TIMEOUT_MS = 10_000;
 /** A job that fails this many times goes to a human instead of retrying. */
 const MAX_ATTEMPTS = 3;
 
@@ -52,90 +49,6 @@ function inForce(
         !!decision &&
         !submissionSupersedesDecision(submission.submissionProof, decision)
     );
-}
-
-function privateAddress(address: string): boolean {
-    if (isIP(address) === 6) {
-        const a = address.toLowerCase();
-        if (a === "::1" || a === "::") return true;
-        if (a.startsWith("fc") || a.startsWith("fd") || a.startsWith("fe80")) {
-            return true;
-        }
-        // IPv4-mapped addresses, in the dotted form and in the hex form URL
-        // normalises them to (::ffff:7f00:1 for ::ffff:127.0.0.1).
-        const dotted = a.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-        if (dotted) return privateAddress(dotted[1]);
-        const hex = a.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-        if (hex) {
-            const high = Number.parseInt(hex[1], 16);
-            const low = Number.parseInt(hex[2], 16);
-            return privateAddress(
-                `${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`,
-            );
-        }
-        return false;
-    }
-    const [a, b] = address.split(".").map(Number);
-    return (
-        a === 10 ||
-        a === 127 ||
-        a === 0 ||
-        (a === 169 && b === 254) ||
-        (a === 172 && b >= 16 && b <= 31) ||
-        (a === 192 && b === 168) ||
-        (a === 100 && b >= 64 && b <= 127)
-    );
-}
-
-/**
- * Whether the app answers at its published URL. Only public https addresses
- * are fetched, so a submitted URL cannot point PPA at its own network.
- */
-export async function probeUrl(
-    raw: string,
-): Promise<{ reachable: boolean; detail: string }> {
-    let url: URL;
-    try {
-        url = new URL(raw);
-    } catch {
-        return { reachable: false, detail: "not a valid URL" };
-    }
-    if (url.protocol !== "https:") {
-        return { reachable: false, detail: "the URL must use https" };
-    }
-    const host = url.hostname.replace(/^\[|\]$/g, "");
-    try {
-        const addresses = isIP(host)
-            ? [host]
-            : (await lookup(host, { all: true })).map((a) => a.address);
-        if (addresses.length === 0 || addresses.some(privateAddress)) {
-            return {
-                reachable: false,
-                detail: "the host is not a public address",
-            };
-        }
-    } catch {
-        return { reachable: false, detail: "the host name does not resolve" };
-    }
-    try {
-        const response = await fetch(url, {
-            redirect: "manual",
-            signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-        });
-        const reachable = response.status >= 200 && response.status < 400;
-        return {
-            reachable,
-            detail: `GET ${url.origin}${url.pathname} answered ${response.status}`,
-        };
-    } catch (error) {
-        return {
-            reachable: false,
-            detail:
-                error instanceof Error && error.name === "TimeoutError"
-                    ? "no answer within 10 seconds"
-                    : "the connection failed",
-        };
-    }
 }
 
 function productionDeps(): ReviewDeps {
@@ -163,7 +76,6 @@ function productionDeps(): ReviewDeps {
                 prompt,
                 timeoutMs: CODEX_TIMEOUT_MS,
             }),
-        probe: probeUrl,
         assess: (submission, answers) =>
             assess(submission, answers, "automated"),
         current: async (submission) => {
