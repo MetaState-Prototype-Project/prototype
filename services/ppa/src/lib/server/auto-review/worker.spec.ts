@@ -46,6 +46,9 @@ describe("probeUrl", () => {
             "192.168.0.4",
             "169.254.169.254",
             "[::1]",
+            // URL normalises these to ::ffff:7f00:1 and ::ffff:a00:1.
+            "[::ffff:127.0.0.1]",
+            "[::ffff:10.0.0.1]",
         ]) {
             expect(await probeUrl(`https://${host}/`)).toMatchObject({
                 reachable: false,

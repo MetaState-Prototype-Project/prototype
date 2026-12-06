@@ -61,8 +61,19 @@ function privateAddress(address: string): boolean {
         if (a.startsWith("fc") || a.startsWith("fd") || a.startsWith("fe80")) {
             return true;
         }
-        const mapped = a.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-        return mapped ? privateAddress(mapped[1]) : false;
+        // IPv4-mapped addresses, in the dotted form and in the hex form URL
+        // normalises them to (::ffff:7f00:1 for ::ffff:127.0.0.1).
+        const dotted = a.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+        if (dotted) return privateAddress(dotted[1]);
+        const hex = a.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+        if (hex) {
+            const high = Number.parseInt(hex[1], 16);
+            const low = Number.parseInt(hex[2], 16);
+            return privateAddress(
+                `${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`,
+            );
+        }
+        return false;
     }
     const [a, b] = address.split(".").map(Number);
     return (
@@ -155,6 +166,12 @@ function productionDeps(): ReviewDeps {
         probe: probeUrl,
         assess: (submission, answers) =>
             assess(submission, answers, "automated"),
+        current: async (submission) => {
+            const latest = (await listSubmissions()).find(
+                (s) => s.ename === submission.ename,
+            );
+            return !!latest && jobKey(latest) === jobKey(submission);
+        },
         decided: async (submission) =>
             inForce(submission, await currentAccreditations()),
         record: recordDecision,

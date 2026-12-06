@@ -86,6 +86,8 @@ function deps(options: {
     reachable?: boolean;
     ial?: IdentityLevel;
     decided?: boolean;
+    current?: boolean;
+    identityError?: string;
 }) {
     const recorded: DecisionInput[] = [];
     const identityRow = { IAL1: -1, IAL2: 0, IAL3: 2, IAL4: 5 } as const;
@@ -129,7 +131,19 @@ function deps(options: {
             ];
             return {
                 framework,
-                identities: [],
+                identities: options.identityError
+                    ? [
+                          {
+                              ename: "@signer",
+                              role: "release signer",
+                              ial: "IAL1",
+                              idDocuments: 0,
+                              attestations: 0,
+                              verifiedAttesters: 0,
+                              error: options.identityError,
+                          },
+                      ]
+                    : [],
                 minimumIal: ial,
                 answers,
                 computed: (() => {
@@ -140,6 +154,7 @@ function deps(options: {
             } satisfies Assessed;
         },
         decided: async () => options.decided ?? false,
+        current: async () => options.current ?? true,
         record: async (input) => {
             recorded.push(input);
             return {} as never;
@@ -233,6 +248,25 @@ describe("reviewSubmission", () => {
 
         expect(recorded[0].decision).toBe("denied");
         expect(recorded[0].statement).toContain("[Requested access]");
+    });
+
+    it("skips an application withdrawn or replaced while it was reviewed", async () => {
+        const { d, recorded } = deps({ current: false });
+        const outcome = await reviewSubmission(submission(), d);
+
+        expect(outcome.status).toBe("skipped");
+        expect(recorded).toHaveLength(0);
+    });
+
+    it("retries an identity outage instead of denying the applicant", async () => {
+        const { d, recorded } = deps({
+            ial: "IAL1",
+            identityError: "resolve failed",
+        });
+        await expect(reviewSubmission(submission(), d)).rejects.toThrow(
+            "Could not read the identity of @signer",
+        );
+        expect(recorded).toHaveLength(0);
     });
 
     it("never overwrites a decision a human made while Codex was reading", async () => {

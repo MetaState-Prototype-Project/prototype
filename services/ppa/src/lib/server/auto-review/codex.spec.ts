@@ -59,7 +59,20 @@ describe("parseReport", () => {
         expect(() => parseReport("not json")).toThrow();
     });
 
-    it("drops findings without a problem or fix, and caps long text", () => {
+    it("rejects an incomplete blocking finding instead of passing", () => {
+        expect(() =>
+            parseReport(
+                JSON.stringify({
+                    verdict: "pass",
+                    summary: "Fine.",
+                    blocking: [{ ...finding, fix: "" }],
+                    advisories: [],
+                }),
+            ),
+        ).toThrow("incomplete blocking finding");
+    });
+
+    it("drops incomplete advisories, and caps long text", () => {
         const report = parseReport(
             JSON.stringify({
                 verdict: "pass",

@@ -4,6 +4,7 @@ import {
     listAccreditations,
     listSubmissions,
 } from "$lib/server/aaas";
+import { jobKey } from "$lib/server/auto-review/state";
 import { jobStore } from "$lib/server/auto-review/worker";
 import { autoReviewEnabled, autoReviewerEName } from "$lib/server/env";
 import type { Accreditation } from "$lib/server/ontology";
@@ -22,14 +23,18 @@ export type Stage = "received" | "reviewing" | "human" | "decided";
 export const load: PageServerLoad = async ({ params }) => {
     const ename = decodeURIComponent(params.ename);
 
-    const [submissions, decisions, job] = await Promise.all([
+    const [submissions, decisions] = await Promise.all([
         listSubmissions().catch(() => []),
         currentAccreditations().catch(() => new Map<string, Accreditation>()),
-        jobStore()
-            .latestFor(ename)
-            .catch(() => null),
     ]);
     const submission = submissions.find((s) => s.ename === ename) ?? null;
+    // The job for this exact signed application, so a reapplication never
+    // shows the previous application's finished review.
+    const store = jobStore();
+    const job = await (submission
+        ? store.get(jobKey(submission))
+        : store.latestFor(ename)
+    ).catch(() => null);
 
     let decision: Accreditation | null = null;
     if (submission) {

@@ -84,18 +84,30 @@ export function parseReport(raw: string): CodexReport {
     }
     const summary = text(data.summary);
     if (!summary) throw new Error("Codex report has no summary");
-    const list = (value: unknown) =>
-        (Array.isArray(value) ? value : [])
-            .map(finding)
-            .filter((f): f is Finding => f !== null)
-            .slice(0, MAX_FINDINGS);
-    const blocking = list(data.blocking);
+    const entries = (value: unknown) => (Array.isArray(value) ? value : []);
+    // A blocker Codex could not describe is still a blocker: an incomplete one
+    // rejects the whole report rather than being dropped into a pass.
+    const blocking = entries(data.blocking)
+        .map((raw) => {
+            const parsed = finding(raw);
+            if (!parsed)
+                throw new Error(
+                    "Codex report has an incomplete blocking finding",
+                );
+            return parsed;
+        })
+        .slice(0, MAX_FINDINGS);
+    // Advisories are optional reading; an incomplete one is just left out.
+    const advisories = entries(data.advisories)
+        .map(finding)
+        .filter((f): f is Finding => f !== null)
+        .slice(0, MAX_FINDINGS);
     // A pass that lists blocking findings contradicts itself; the findings win.
     const verdict = blocking.length > 0 ? "fail" : data.verdict;
     if (verdict === "fail" && blocking.length === 0) {
         throw new Error("Codex failed the release without saying why");
     }
-    return { verdict, summary, blocking, advisories: list(data.advisories) };
+    return { verdict, summary, blocking, advisories };
 }
 
 export interface CodexRun {

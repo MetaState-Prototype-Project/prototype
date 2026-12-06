@@ -25,6 +25,11 @@ export interface ReviewDeps {
     ): Promise<Assessed>;
     /** True when a decision is now in force for this exact application. */
     decided(submission: Submission): Promise<boolean>;
+    /**
+     * True while this exact signed application is still the platform's
+     * current one: not withdrawn, and not replaced by a newer application.
+     */
+    current(submission: Submission): Promise<boolean>;
     record(input: DecisionInput): Promise<DecisionResult>;
 }
 
@@ -156,6 +161,14 @@ export async function reviewSubmission(
         },
     ];
     const assessed = await deps.assess(submission, answers);
+    // An unreadable eVault looks like an unverified person. That is an outage,
+    // not evidence, so it goes to the retry path instead of becoming a denial.
+    const unreadable = assessed.identities.filter((i) => i.error);
+    if (unreadable.length > 0) {
+        throw new Error(
+            `Could not read the identity of ${unreadable.map((i) => i.ename).join(", ")}`,
+        );
+    }
     const { computed, minimumIal } = assessed;
 
     if (computed.blocked && minimumIal === "IAL1") {
@@ -185,8 +198,13 @@ export async function reviewSubmission(
         advisories: report.advisories,
     });
 
-    // A human may have decided while Codex was reading; never overwrite them.
-    if (await deps.decided(submission)) return { status: "skipped" };
+    // A review can take minutes. Never overwrite a human who decided in the
+    // meantime, and never decide an application that was withdrawn or replaced
+    // while it ran — a replacement for the same version would otherwise be
+    // granted on the old commit.
+    if (!(await deps.current(submission)) || (await deps.decided(submission))) {
+        return { status: "skipped" };
+    }
 
     await deps.record({
         submission,
