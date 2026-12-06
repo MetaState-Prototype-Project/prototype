@@ -196,13 +196,77 @@ describe("reviewOntologies", () => {
 
         expect(outcome).toEqual({
             registered: [
-                { id: OLD_ID, title: "SocialMediaPost", domain: "social" },
+                {
+                    id: OLD_ID,
+                    title: "SocialMediaPost",
+                    domain: "social",
+                    declared: true,
+                },
             ],
             merged: [],
+            pending: [],
             blocking: [],
         });
         expect(calls.comments).toEqual([]);
         expect(state.cleanedUp).toBe(true);
+    });
+
+    it("finds the pull request for a schema id that is only in the code", async () => {
+        const { deps, calls } = setup({
+            heads: { sha12: { [`${DIR}/shipment.json`]: shipmentFile } },
+            pulls: [pull(12)],
+            files: { 12: addsShipment() },
+        });
+        // GitW3 platforms list domains, not ontologies: the ids come from code,
+        // mixed with unrelated UUIDs such as eNames.
+        const unrelated = "31673f11-57e1-5c74-bae7-c54e913a445d";
+        const outcome = await reviewOntologies(submission([]), deps, [
+            NEW_ID.toUpperCase(),
+            OLD_ID,
+            unrelated,
+        ]);
+
+        expect(calls.merges).toEqual([[12, "sha12"]]);
+        expect(outcome.registered).toEqual([
+            expect.objectContaining({
+                title: "SocialMediaPost",
+                declared: false,
+            }),
+            expect.objectContaining({ title: "Shipment", declared: false }),
+        ]);
+        // An id that matches nothing is just some other UUID.
+        expect(outcome.blocking).toEqual([]);
+    });
+
+    it("lists what is still waiting in a pull request, for Codex to know", async () => {
+        const { deps } = setup({
+            heads: { sha12: { [`${DIR}/shipment.json`]: shipmentFile } },
+            pulls: [pull(12)],
+            files: { 12: addsShipment() },
+            report: {
+                verdict: "fail",
+                summary: "s",
+                blocking: [
+                    {
+                        rule: "Naming",
+                        file: "",
+                        line: null,
+                        problem: "p",
+                        fix: "f",
+                    },
+                ],
+                advisories: [],
+            },
+        });
+        const outcome = await reviewOntologies(submission([]), deps, [NEW_ID]);
+        expect(outcome.pending).toEqual([
+            {
+                id: NEW_ID,
+                title: "Shipment",
+                url: "https://github.com/o/r/pull/12",
+            },
+        ]);
+        expect(outcome.blocking).toHaveLength(1);
     });
 
     it("merges a passing pull request that adds a requested ontology", async () => {

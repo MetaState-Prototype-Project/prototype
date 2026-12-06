@@ -13,7 +13,13 @@ import type { Submission } from "../ontology";
 import type { CodexReport } from "./codex";
 import type { GitHub, PullFile, PullSummary } from "./github";
 import { type SchemaChange, checkSchemaChanges } from "./ontology-gates";
-import { BASE_DIR, type Registry, SCHEMAS_DIR, schemaEntry } from "./registry";
+import {
+    BASE_DIR,
+    type Registry,
+    SCHEMAS_DIR,
+    type SchemaEntry,
+    schemaEntry,
+} from "./registry";
 import { type Finding, jobKey } from "./state";
 
 export interface OntologyDeps {
@@ -32,18 +38,30 @@ export interface RegisteredOntology {
     id: string;
     title: string;
     domain: string;
+    /** Listed by the platform itself, rather than only found in its code. */
+    declared: boolean;
 }
 
 export interface OntologyOutcome {
-    /** Requested ontologies the registry has, including any merged now. */
+    /**
+     * Ontologies the release declares or uses that the registry has,
+     * including any merged during this review.
+     */
     registered: RegisteredOntology[];
     /** Pull requests merged during this review. */
     merged: Array<{ number: number; url: string; titles: string[] }>;
+    /** Ontologies the release uses that are still waiting in a pull request. */
+    pending: Array<{ id: string; title: string; url: string }>;
     /** What the applicant still has to sort out. */
     blocking: Finding[];
 }
 
-const NOTHING: OntologyOutcome = { registered: [], merged: [], blocking: [] };
+const NOTHING: OntologyOutcome = {
+    registered: [],
+    merged: [],
+    pending: [],
+    blocking: [],
+};
 
 type PullVerdict =
     | { status: "merged" }
@@ -219,16 +237,18 @@ export function applicationName(submission: Submission): string {
     return `${submission.displayName || submission.platformName} ${submission.version}`;
 }
 
-/** Pull request files that may define one of `ids`, by GitHub's diff. */
+/** Pull request files that may define one of `ids` (lowercase), by GitHub's diff. */
 function mayDefine(files: PullFile[], ids: string[]): boolean {
-    return files.some(
-        (f) =>
-            f.path.startsWith(`${SCHEMAS_DIR}/`) &&
-            f.status !== "removed" &&
-            // GitHub leaves the diff out for very large files, so those
-            // have to be read to know.
-            (f.patch === null || ids.some((id) => f.patch?.includes(id))),
-    );
+    return files.some((f) => {
+        if (!f.path.startsWith(`${SCHEMAS_DIR}/`) || f.status === "removed") {
+            return false;
+        }
+        // GitHub leaves the diff out for very large files, so those have to
+        // be read to know.
+        if (f.patch === null) return true;
+        const patch = f.patch.toLowerCase();
+        return ids.some((id) => patch.includes(id));
+    });
 }
 
 async function readChanges(
@@ -392,29 +412,46 @@ function missingFinding(id: string): Finding {
     };
 }
 
+/**
+ * Checks the ontologies a release declares, and the schema ids found in its
+ * code, against the registry. Any that an open pull request adds have that
+ * pull request reviewed, and merged if it passes. A declared ontology that is
+ * nowhere to be found is a finding; an id from the code that matches nothing
+ * is just some other UUID.
+ */
 export async function reviewOntologies(
     submission: Submission,
     deps: OntologyDeps,
+    codeIds: string[] = [],
 ): Promise<OntologyOutcome> {
-    const requested = submission.requestedOntologies;
-    if (requested.length === 0) return NOTHING;
+    const lower = (id: string) => id.toLowerCase();
+    const declared = new Set(submission.requestedOntologies.map(lower));
+    const wanted = [...new Set([...declared, ...codeIds.map(lower)])];
+    if (wanted.length === 0) return NOTHING;
 
     const registry = await deps.registry();
     try {
-        const registered = (ids: string[]) =>
-            ids
-                .map((id) => registry.main.get(id))
-                .filter((s) => s !== undefined)
-                .map((s) => ({ id: s.id, title: s.title, domain: s.domain }));
-        const missing = requested.filter((id) => !registry.main.has(id));
-        if (missing.length === 0) {
-            return { ...NOTHING, registered: registered(requested) };
-        }
+        const main = new Map(
+            [...registry.main.values()].map((s) => [lower(s.id), s]),
+        );
+        const entry = (s: SchemaEntry): RegisteredOntology => ({
+            id: s.id,
+            title: s.title,
+            domain: s.domain,
+            declared: declared.has(lower(s.id)),
+        });
+        const registered = wanted
+            .map((id) => main.get(id))
+            .filter((s) => s !== undefined)
+            .map(entry);
+        const missing = wanted.filter((id) => !main.has(id));
+        const missingDeclared = missing.filter((id) => declared.has(id));
+        if (missing.length === 0) return { ...NOTHING, registered };
         if (!deps.pullRequests) {
             return {
                 ...NOTHING,
-                registered: registered(requested),
-                blocking: missing.map((id) => ({
+                registered,
+                blocking: missingDeclared.map((id) => ({
                     ...missingFinding(id),
                     problem: `The ontology ${id} is not in the registry yet.`,
                     fix: `Get the schema merged into ${SCHEMAS_DIR}, following the ontology design rules (skills/w3ds/reference/ontology-design.md), or use a registered ontology.`,
@@ -435,8 +472,7 @@ export async function reviewOntologies(
             pull: PullSummary;
             commit: string;
             changes: SchemaChange[];
-            ids: string[];
-            titles: string[];
+            defined: SchemaEntry[];
         }> = [];
         for (const pull of pulls) {
             const unclaimed = missing.filter((id) => !claimed.has(id));
@@ -449,24 +485,20 @@ export async function reviewOntologies(
             const defined = changes
                 .map((c) => (c.head ? schemaEntry(c.path, c.head) : null))
                 .filter((s) => s !== null)
-                .filter((s) => unclaimed.includes(s.id));
+                .filter((s) => unclaimed.includes(lower(s.id)));
             if (defined.length === 0) continue;
-            for (const s of defined) claimed.set(s.id, pull);
-            work.push({
-                pull,
-                commit,
-                changes,
-                ids: defined.map((s) => s.id),
-                titles: defined.map((s) => s.title),
-            });
+            for (const s of defined) claimed.set(lower(s.id), pull);
+            work.push({ pull, commit, changes, defined });
         }
 
         const outcome: OntologyOutcome = {
-            registered: registered(requested),
+            registered,
             merged: [],
+            pending: [],
             blocking: [],
         };
         for (const item of work) {
+            const titles = item.defined.map((s) => s.title);
             const verdict = await reviewPull(
                 deps,
                 registry,
@@ -480,32 +512,33 @@ export async function reviewOntologies(
                 outcome.merged.push({
                     number: item.pull.number,
                     url: item.pull.url,
-                    titles: item.titles,
+                    titles,
                 });
-                for (const c of item.changes) {
-                    const s = c.head ? schemaEntry(c.path, c.head) : null;
-                    if (s && item.ids.includes(s.id)) {
-                        outcome.registered.push({
-                            id: s.id,
-                            title: s.title,
-                            domain: s.domain,
-                        });
-                    }
-                }
+                outcome.registered.push(...item.defined.map(entry));
             } else if (verdict.status === "changes") {
+                outcome.pending.push(
+                    ...item.defined.map((s) => ({
+                        id: s.id,
+                        title: s.title,
+                        url: item.pull.url,
+                    })),
+                );
                 outcome.blocking.push({
                     rule: "Ontology registration",
                     file: "",
                     line: null,
-                    problem: `${item.titles.join(", ")} ${item.titles.length === 1 ? "is" : "are"} proposed in ${item.pull.url}, which does not pass the ontology review yet (${verdict.findings.length} ${verdict.findings.length === 1 ? "issue" : "issues"}).`,
+                    problem: `${titles.join(", ")} ${titles.length === 1 ? "is" : "are"} proposed in ${item.pull.url}, which does not pass the ontology review yet (${verdict.findings.length} ${verdict.findings.length === 1 ? "issue" : "issues"}).`,
                     fix: `Fix what the review on ${item.pull.url} lists, then reapply.`,
                 });
             } else {
-                for (const id of item.ids)
-                    outcome.blocking.push(missingFinding(id));
+                for (const s of item.defined) {
+                    if (declared.has(lower(s.id))) {
+                        outcome.blocking.push(missingFinding(s.id));
+                    }
+                }
             }
         }
-        for (const id of missing) {
+        for (const id of missingDeclared) {
             if (!claimed.has(id)) outcome.blocking.push(missingFinding(id));
         }
         return outcome;

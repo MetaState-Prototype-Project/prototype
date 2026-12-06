@@ -25,11 +25,16 @@ export interface ReviewDeps {
         rules: string,
         ontologies: OntologyOutcome,
     ): string;
+    /** Every UUID in the checked-out release; some of them are schema ids. */
+    schemaIds(dir: string): Promise<string[]>;
     /**
-     * Checks the requested ontologies are registered, reviewing and merging
-     * the pull requests that add any that are not.
+     * Checks the ontologies the release declares or uses are registered,
+     * reviewing and merging the pull requests that add any that are not.
      */
-    ontologies(submission: Submission): Promise<OntologyOutcome>;
+    ontologies(
+        submission: Submission,
+        codeIds: string[],
+    ): Promise<OntologyOutcome>;
     codex(dir: string, prompt: string): Promise<CodexReport>;
     assess(
         submission: Submission,
@@ -125,22 +130,17 @@ export async function reviewSubmission(
     deps: ReviewDeps,
     options: { recheck?: boolean } = {},
 ): Promise<ReviewOutcome> {
-    // Ontologies first: a pull request that passes is merged whatever the
-    // app's own review finds, so the applicant has one thing less to wait on.
-    const ontologies = await deps.ontologies(submission);
-    // An ontology merged just now is not in the ontology service's listing
-    // yet, so its domain is added here rather than waiting for a redeploy.
-    const requestedDomains = [
-        ...new Set([
-            ...submission.requestedDomains,
-            ...ontologies.registered.map((o) => o.domain).filter(Boolean),
-        ]),
-    ];
-    const asked: Submission = { ...submission, requestedDomains };
-
     const checkout = await deps.checkout(submission);
     let report: CodexReport;
+    let ontologies: OntologyOutcome;
     try {
+        // Ontologies before Codex: a pull request that passes is merged
+        // whatever the app's own review finds, so the applicant has one thing
+        // less to wait on, and Codex is told what is registered.
+        ontologies = await deps.ontologies(
+            submission,
+            await deps.schemaIds(checkout.dir),
+        );
         report = await deps.codex(
             checkout.dir,
             deps.prompt(submission, await deps.rules(), ontologies),
@@ -148,6 +148,18 @@ export async function reviewSubmission(
     } finally {
         await checkout.cleanup();
     }
+    // A declared ontology merged just now is not in the ontology service's
+    // listing yet, so its domain is added here rather than waiting for a
+    // redeploy. Ontologies only found in the code grant nothing by themselves.
+    const requestedDomains = [
+        ...new Set([
+            ...submission.requestedDomains,
+            ...ontologies.registered
+                .filter((o) => o.declared && o.domain)
+                .map((o) => o.domain),
+        ]),
+    ];
+    const asked: Submission = { ...submission, requestedDomains };
 
     // Problems PPA establishes itself are reported the same way as Codex's,
     // so the applicant gets one list of everything to fix.
@@ -158,8 +170,24 @@ export async function reviewSubmission(
             file: ".w3ds/platform.json",
             line: null,
             problem:
-                "The platform does not declare any ontology it works with, so there is no access to approve.",
-            fix: "Declare the ontologies the platform reads and writes in .w3ds/platform.json.",
+                "The platform does not request any domain, so there is no access to approve.",
+            fix: 'List the domains of the data it reads and writes under "domains" in .w3ds/platform.json.',
+        });
+    }
+    // Access is granted by domain, so every ontology the code uses has to
+    // fall under a domain the platform asks for.
+    const uncovered = new Map<string, string[]>();
+    for (const o of ontologies.registered) {
+        if (!o.domain || asked.requestedDomains.includes(o.domain)) continue;
+        uncovered.set(o.domain, [...(uncovered.get(o.domain) ?? []), o.title]);
+    }
+    for (const [domain, titles] of uncovered) {
+        blocking.push({
+            rule: "Requested access",
+            file: ".w3ds/platform.json",
+            line: null,
+            problem: `The code uses ${[...new Set(titles)].join(", ")}, in the ${domain} domain, which the platform does not request.`,
+            fix: `Add "${domain}" to "domains" in .w3ds/platform.json, or stop using those records.`,
         });
     }
 

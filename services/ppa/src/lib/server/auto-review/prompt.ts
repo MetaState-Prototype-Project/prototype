@@ -52,10 +52,17 @@ export function buildPrompt(
         url: submission.url,
         repository: statement.repository,
         commit: statement.manifestCommitId,
-        requestedOntologies: submission.requestedOntologies,
-        // Checked by PPA against the registry before this review.
-        registeredOntologies: ontologies?.registered ?? null,
         requestedDomains: submission.requestedDomains,
+        // Schema ids PPA found in the code, matched against the registry and
+        // the open ontology pull requests before this review.
+        ontologiesInCode: ontologies
+            ? {
+                  registered: ontologies.registered.map(
+                      ({ id, title, domain }) => ({ id, title, domain }),
+                  ),
+                  awaitingPullRequest: ontologies.pending,
+              }
+            : null,
         responseToPreviousDecision: statement.responseToDecision ?? null,
     };
 
@@ -75,9 +82,13 @@ How to review:
   subscription. Problems in a webhook the app does have are advisories.
 - The app is not deployed yet: PPA approval is what allows a release to go live. Never ask for a
   live URL, a running deployment or a reachable endpoint of the app itself.
-- PPA has already checked whether the ontologies in requestedOntologies are registered, and
-  reports any that are not itself. Do not report their registration status. Do report schema ids
-  or record types the code writes that are not among the requested ontologies.
+- Platforms request access by domain (requestedDomains) and do not list ontologies. PPA has
+  matched the schema ids in the code against the registry and the open ontology pull requests
+  (ontologiesInCode) and reports registration and domain gaps for those itself, so do not report
+  them, and never ask the applicant to list ontologies or schema ids anywhere. Do report a record
+  type the code writes whose schema id is in neither list: an unregistered or invented id. The fix
+  is to use a registered ontology or open a pull request adding the schema to
+  services/ontology/schemas in the W3DS monorepo.
 - A blocking finding is a clear breach of a rule that must be fixed before the platform can be
   trusted with user data. Anything else is an advisory. Do not block on speculation: if you are
   not sure, it is an advisory.
