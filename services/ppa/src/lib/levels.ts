@@ -59,10 +59,21 @@ export interface FrameworkDimension {
     options: FrameworkOption[];
 }
 
+/**
+ * The automated track: the rows an automated reviewer can establish on its
+ * own, and the highest level it may award. Anything above `maxLevel` needs a
+ * human reviewer and the full matrix.
+ */
+export interface AutomatedReviewPolicy {
+    maxLevel: AccessLevel;
+    dimensions: string[];
+}
+
 export interface Framework {
     frameworkVersion: string;
     levels: { id: AccessLevel; label: string }[];
     identityFloor: Record<AccessLevel, IdentityLevel>;
+    automatedReview?: AutomatedReviewPolicy;
     dimensions: FrameworkDimension[];
 }
 
@@ -185,4 +196,32 @@ export function computeLevel(
         blocked: false,
         perDimension,
     };
+}
+
+/**
+ * The level the automated track supports: the same geometric mean and
+ * identity floor as `computeLevel`, taken over the automated rows only, then
+ * capped at the policy's `maxLevel`. Null when the framework defines no
+ * automated track.
+ */
+export function computeAutomatedLevel(
+    framework: Framework,
+    answers: DimensionAnswer[],
+    minimumIal: IdentityLevel,
+): ComputedLevel | null {
+    const policy = framework.automatedReview;
+    if (!policy) return null;
+
+    const scoped: Framework = {
+        ...framework,
+        dimensions: framework.dimensions.filter((d) =>
+            policy.dimensions.includes(d.id),
+        ),
+    };
+    const computed = computeLevel(scoped, answers, minimumIal);
+    if (computed.level === null) return computed;
+
+    const cap = levelIndex(policy.maxLevel);
+    if (levelIndex(computed.level) <= cap) return computed;
+    return { ...computed, level: policy.maxLevel, limiting: "automated-review" };
 }

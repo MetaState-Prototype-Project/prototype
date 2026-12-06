@@ -1,6 +1,6 @@
 {
   "$comment": "The PPA application certification matrix, transcribed from 'Post-Platforms Certification Framework — Application Certification Framework Concept v2'. The document calls its quantitative thresholds provisional policy parameters, so this file is versioned and every assessment records the version that judged it. Each dimension lists its distinct requirement texts; `level` is the highest certification level that requirement satisfies, so a repeated requirement collapses to one option. `source: derived` means the app answers the row itself, from the release proof, the actors’ binding documents or signed eReputation references.",
-  "frameworkVersion": "3",
+  "frameworkVersion": "4",
   "levels": [
     {
       "id": "L0",
@@ -35,6 +35,17 @@
     "L4": "IAL4",
     "L5": "IAL4"
   },
+  "automatedReview": {
+    "$comment": "The automated track. An application is judged on these rows only, the identity floor still applies, and the result is capped at maxLevel. Anything above maxLevel needs a human reviewer and the full matrix.",
+    "maxLevel": "L2",
+    "dimensions": [
+      "w3ds-compatibility",
+      "identity-assurance",
+      "source-available",
+      "functional-review",
+      "code-review"
+    ]
+  },
   "dimensions": [
     {
       "id": "w3ds-compatibility",
@@ -57,12 +68,20 @@
       "source": "reviewer",
       "options": [
         {
+          "level": -1,
+          "label": "The live app could not be reached at its published URL"
+        },
+        {
           "level": 0,
           "label": "Not run — nobody has launched it"
         },
         {
           "level": 1,
           "label": "Launched, and it broadly does what it claims"
+        },
+        {
+          "level": 2,
+          "label": "Automated check — the live app answered at its published URL"
         },
         {
           "level": 3,
@@ -176,12 +195,20 @@
       "source": "reviewer",
       "options": [
         {
+          "level": -1,
+          "label": "Blocking issues found — they must be fixed before certification"
+        },
+        {
           "level": 0,
           "label": "Nobody has read the code"
         },
         {
           "level": 1,
           "label": "Automated scan only — tooling run to catch gross errors and obvious risks"
+        },
+        {
+          "level": 2,
+          "label": "Automated W3DS review — an AI reviewer read this release against the W3DS rules and found no blocking issue"
         },
         {
           "level": 3,

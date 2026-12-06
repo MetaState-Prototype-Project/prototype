@@ -98,3 +98,42 @@ export function repositoryBaseUrl(): string {
 export function demoVerificationCode(): string {
     return raw("DEMO_VERIFICATION_CODE");
 }
+
+/**
+ * The automated reviewer runs only when switched on and given the identity it
+ * signs decisions as, so a deployment that sets neither behaves as before.
+ */
+export function autoReviewEnabled(): boolean {
+    return raw("PPA_AUTO_REVIEW") === "on" && autoReviewerEName() !== "";
+}
+
+/** Recorded as `reviewedByEName` on every automated decision. */
+export function autoReviewerEName(): string {
+    return raw("PPA_AUTO_REVIEWER_ENAME");
+}
+
+/** Where the automated reviewer keeps its job ledger. */
+export function autoReviewDir(): string {
+    return path.resolve(
+        process.cwd(),
+        raw("PPA_AUTO_REVIEW_DIR") || ".auto-review",
+    );
+}
+
+export function codexBin(): string {
+    return raw("PPA_CODEX_BIN") || "codex";
+}
+
+/** Codex model override; empty uses the CLI's default. */
+export function codexModel(): string {
+    return raw("PPA_CODEX_MODEL");
+}
+
+/**
+ * Optional HTTP header for fetching private repositories from the forge, e.g.
+ * "Authorization: token <token>". Passed to git through its environment, never
+ * on the command line.
+ */
+export function gitAuthHeader(): string {
+    return raw("PPA_GIT_AUTH_HEADER");
+}

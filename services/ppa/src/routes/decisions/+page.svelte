@@ -105,7 +105,11 @@
                 >
                     <p class="text-xs text-faint">
                         Reviewed by
-                        <span class="font-medium text-muted">{record.reviewedByEName}</span>
+                        {#if data.autoReviewer && record.reviewedByEName === data.autoReviewer}
+                            <span class="font-medium text-muted">the automated reviewer</span>
+                        {:else}
+                            <span class="font-medium text-muted">{record.reviewedByEName}</span>
+                        {/if}
                     </p>
                     <button
                         type="button"

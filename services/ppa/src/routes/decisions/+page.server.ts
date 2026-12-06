@@ -5,13 +5,20 @@ import {
     listAccreditations,
 } from "$lib/server/aaas";
 import { listDomains } from "$lib/server/domains";
+import { autoReviewerEName } from "$lib/server/env";
 
 export const load: PageServerLoad = async () => {
     if (!isReadConfigured()) {
         console.error(
             "[ppa] PPA_AWARENESS_API_KEY / AWARENESS_API_KEY is not set — decisions cannot be read",
         );
-        return { accreditations: [], domains: [], loadError: null, connected: false };
+        return {
+            accreditations: [],
+            domains: [],
+            loadError: null,
+            connected: false,
+            autoReviewer: autoReviewerEName(),
+        };
     }
 
     try {
@@ -34,13 +41,20 @@ export const load: PageServerLoad = async () => {
             return { ...record, inForce };
         });
 
-        return { accreditations, domains, loadError: null, connected: true };
+        return {
+            accreditations,
+            domains,
+            loadError: null,
+            connected: true,
+            autoReviewer: autoReviewerEName(),
+        };
     } catch (error) {
         console.error("[ppa] failed loading accreditations:", error);
         return {
             accreditations: [],
             domains: [],
             connected: true,
+            autoReviewer: autoReviewerEName(),
             // The underlying cause is operational and already logged above.
             loadError: "We couldn't load the decision record just now. Try again in a moment.",
         };

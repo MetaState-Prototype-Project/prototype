@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import frameworkJson from "../../config/certification-framework.json";
 import {
+    computeAutomatedLevel,
     computeLevel,
     type DimensionAnswer,
     type Framework,
@@ -135,5 +136,65 @@ describe("computeLevel", () => {
         const result = computeLevel(framework, allAt(2), "IAL3");
         expect(result.perDimension).toHaveLength(framework.dimensions.length);
         expect(result.perDimension.every((d) => d.level >= 2)).toBe(true);
+    });
+});
+
+describe("computeAutomatedLevel", () => {
+    /** Exactly the option at `level`, so a test can name -1 and 2 directly. */
+    const at = (id: string, level: number): DimensionAnswer => {
+        const dimension = framework.dimensions.find((d) => d.id === id);
+        const option = dimension?.options.findIndex((o) => o.level === level) ?? -1;
+        if (option < 0) throw new Error(`${id} has no option at ${level}`);
+        return { id, option };
+    };
+    const identityRow = { IAL1: -1, IAL2: 0, IAL3: 2, IAL4: 5 } as const;
+
+    function automated(
+        ial: keyof typeof identityRow,
+        review: { code: number; live: number },
+    ) {
+        return computeAutomatedLevel(
+            framework,
+            [
+                at("w3ds-compatibility", 5),
+                at("source-available", 5),
+                at("identity-assurance", identityRow[ial]),
+                at("code-review", review.code),
+                at("functional-review", review.live),
+                // Rows outside the automated track are ignored, however low.
+                at("interview", 1),
+                at("key-assurance", 0),
+            ],
+            ial,
+        );
+    }
+    const pass = { code: 2, live: 2 };
+
+    it("awards L2 for a passing review by passport-verified actors", () => {
+        expect(automated("IAL3", pass)?.level).toBe("L2");
+    });
+
+    it("caps at the policy's maximum even when the evidence supports more", () => {
+        const result = automated("IAL4", pass);
+        expect(result?.scoredLevel).toBe("L3");
+        expect(result?.level).toBe("L2");
+        expect(result?.limiting).toBe("automated-review");
+    });
+
+    it("keeps the identity floor, so IAL2 actors get L0", () => {
+        const result = automated("IAL2", pass);
+        expect(result?.level).toBe("L0");
+        expect(result?.limiting).toBe("identity");
+    });
+
+    it("blocks on blocking findings, an unreachable app or anonymous actors", () => {
+        expect(automated("IAL3", { code: -1, live: 2 })?.blocked).toBe(true);
+        expect(automated("IAL3", { code: 2, live: -1 })?.blocked).toBe(true);
+        expect(automated("IAL1", pass)?.blocked).toBe(true);
+    });
+
+    it("is unavailable when the framework defines no automated track", () => {
+        const { automatedReview: _, ...manualOnly } = framework;
+        expect(computeAutomatedLevel(manualOnly, [], "IAL3")).toBeNull();
     });
 });
