@@ -48,12 +48,17 @@ The current directory is the exact release a platform submitted for accreditatio
 against the W3DS rules below and report whether it may be accredited.
 
 How to review:
-- Read the code. Start from .w3ds/platform.json, the mappings and the webhook controller, then
-  follow every place the app persists or reads user data.
+- Read the code. Start from .w3ds/platform.json and the mappings, then follow every place the
+  app persists or reads user data.
 - Judge W3DS conformance only: the eVault as the source of truth, ontology-backed records with a
   resolvable owner, Registry resolution instead of hardcoded endpoints, W3DS authentication,
-  webhook handling, honouring access policy, and no committed key material. Style, taste and
+  honouring access policy, and no committed key material. Style, taste and
   performance are not your concern.
+- The Awareness Protocol is optional. A platform that does not consume other platforms' writes
+  needs no webhook, so never block on a missing or partial webhook controller or AaaS
+  subscription. Problems in a webhook the app does have are advisories.
+- The app is not deployed yet: PPA approval is what allows a release to go live. Never ask for a
+  live URL, a running deployment or a reachable endpoint of the app itself.
 - A blocking finding is a clear breach of a rule that must be fixed before the platform can be
   trusted with user data. Anything else is an advisory. Do not block on speculation: if you are
   not sure, it is an advisory.

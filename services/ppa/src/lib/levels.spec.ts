@@ -175,7 +175,7 @@ describe("computeBaselineLevel", () => {
 
     function automated(
         ial: keyof typeof identityRow,
-        review: { code: number; live: number },
+        code: number,
     ) {
         return computeBaselineLevel(
             framework,
@@ -183,16 +183,17 @@ describe("computeBaselineLevel", () => {
                 at("w3ds-compatibility", 5),
                 at("source-available", 5),
                 at("identity-assurance", identityRow[ial]),
-                at("code-review", review.code),
-                at("functional-review", review.live),
-                // Rows outside the automated track are ignored, however low.
+                at("code-review", code),
+                // Rows outside the automated track are ignored, however low:
+                // nothing is live before approval, so functional review too.
+                at("functional-review", -1),
                 at("interview", 1),
                 at("key-assurance", 0),
             ],
             ial,
         );
     }
-    const pass = { code: 2, live: 2 };
+    const pass = 2;
 
     it("awards L2 for a passing review by passport-verified actors", () => {
         expect(automated("IAL3", pass)?.level).toBe("L2");
@@ -200,7 +201,7 @@ describe("computeBaselineLevel", () => {
 
     it("caps at the policy's maximum even when the evidence supports more", () => {
         const result = automated("IAL4", pass);
-        expect(result?.scoredLevel).toBe("L3");
+        expect(result?.scoredLevel).toBe("L4");
         expect(result?.level).toBe("L2");
         expect(result?.limiting).toBe("baseline");
     });
@@ -211,9 +212,8 @@ describe("computeBaselineLevel", () => {
         expect(result?.limiting).toBe("identity");
     });
 
-    it("blocks on blocking findings, an unreachable app or anonymous actors", () => {
-        expect(automated("IAL3", { code: -1, live: 2 })?.blocked).toBe(true);
-        expect(automated("IAL3", { code: 2, live: -1 })?.blocked).toBe(true);
+    it("blocks on blocking findings or anonymous actors", () => {
+        expect(automated("IAL3", -1)?.blocked).toBe(true);
         expect(automated("IAL1", pass)?.blocked).toBe(true);
     });
 
