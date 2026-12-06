@@ -1,6 +1,12 @@
 import { m } from "$lib/i18n";
 import { clearDeepLink, peekDeepLink } from "$lib/stores/deepLink";
 import {
+    authCallbackBody,
+    deeplinkLoginUrl,
+    isMandateRequested,
+    planAuthSigning,
+} from "$lib/utils/authMandate";
+import {
     cleanPlatformLogo,
     cleanPlatformName,
     readPlatformBranding,
@@ -57,6 +63,8 @@ export interface DeepLinkData {
     /** https logo URL for the approval card (w3ds://auth `logo`). */
     logo?: string;
     session?: string;
+    /** `v1` when the platform asked for an auth mandate (w3ds://auth `mandate`). */
+    mandate?: string;
     redirect?: string;
     redirect_uri?: string;
     data?: string;
@@ -169,6 +177,8 @@ export function createScanLogic({
     const platformLogo = writable<string | null>(null);
     const hostname = writable<string | null>(null);
     const session = writable<string | null>(null);
+    /** The current auth offer asked for a signed mandate instead of the bare session. */
+    const mandateRequested = writable(false);
     const codeScannedDrawerOpen = writable(false);
     const loggedInDrawerOpen = writable(false);
     const signingDrawerOpen = writable(false);
@@ -366,10 +376,19 @@ export function createScanLogic({
         try {
             const sessionPayload = get(session) as string;
 
+            // A legacy offer signs the session itself, exactly as before; a
+            // mandate offer signs the mandate for this user and platform.
+            const plan = planAuthSigning({
+                session: sessionPayload,
+                redirect: get(redirect) as string,
+                mandateRequested: get(mandateRequested),
+                ename: vault.ename,
+            });
+
             const { signature } = await authenticate(
                 globalState.walletSdkAdapter,
                 {
-                    sessionId: sessionPayload,
+                    sessionId: plan.bytes,
                     keyId: "default",
                     context: "signing",
                 },
@@ -377,6 +396,24 @@ export function createScanLogic({
 
             if (!vault.ename) {
                 throw new Error("Failed to get W3ID");
+            }
+
+            if (plan.mandate) {
+                // Recorded before the platform hears of it, so the login is
+                // already the latest one when the platform first acts on it.
+                // A failed write never blocks the login: the platform just
+                // cannot act as the user until a later login is recorded.
+                try {
+                    await globalState.vaultController.appendAuthMandate({
+                        payload: plan.mandate,
+                        signature,
+                    });
+                } catch (ledgerError) {
+                    console.warn(
+                        "Could not record the login in the eVault ledger:",
+                        ledgerError,
+                    );
+                }
             }
 
             const redirectUrl = get(redirect);
@@ -391,12 +428,13 @@ export function createScanLogic({
 
             if (fromScan) {
                 // For scan: Make POST request with JSON payload
-                const payload = {
+                const payload = authCallbackBody({
                     ename: vault.ename,
                     session: get(session) as string,
                     signature: signature,
                     appVersion,
-                };
+                    mandate: plan.mandate,
+                });
 
                 console.log(`📤 Making POST request to: ${redirectUrl}`);
                 console.log("📦 Payload:", payload);
@@ -425,11 +463,13 @@ export function createScanLogic({
             }
             // For deeplink: Open URL with encoded URI
             // Strip path from redirectUri and append /deeplink-login
-            const loginUrl = new URL("/deeplink-login", redirectUrl);
-            loginUrl.searchParams.set("ename", vault.ename);
-            loginUrl.searchParams.set("session", get(session) as string);
-            loginUrl.searchParams.set("signature", signature);
-            loginUrl.searchParams.set("appVersion", appVersion);
+            const loginUrl = deeplinkLoginUrl(redirectUrl, {
+                ename: vault.ename,
+                session: get(session) as string,
+                signature,
+                appVersion,
+                mandate: plan.mandate,
+            });
 
             console.log(`🔗 Opening login URL: ${loginUrl.toString()}`);
 
@@ -556,6 +596,9 @@ export function createScanLogic({
         const redirectUrl = new URL(url.searchParams.get("redirect") || "");
         redirect.set(url.searchParams.get("redirect"));
         session.set(url.searchParams.get("session"));
+        mandateRequested.set(
+            isMandateRequested(url.searchParams.get("mandate")),
+        );
         hostname.set(redirectUrl.hostname);
         isSigningRequest.set(false);
         authError.set(null); // Clear any previous auth errors
@@ -1446,6 +1489,7 @@ export function createScanLogic({
                 platformLogo.set(cleanPlatformLogo(data.logo));
                 session.set(data.session ?? null);
                 redirect.set(data.redirect ?? null);
+                mandateRequested.set(isMandateRequested(data.mandate));
 
                 try {
                     hostname.set(new URL(data.redirect || "").hostname);

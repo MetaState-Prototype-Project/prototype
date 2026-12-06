@@ -346,6 +346,9 @@ importers:
       '@inlang/paraglide-js':
         specifier: ^2.15.0
         version: 2.15.0(babel-plugin-macros@3.1.0)
+      '@metastate-foundation/delegation':
+        specifier: workspace:*
+        version: link:../../packages/delegation
       '@metastate-foundation/platform-icons':
         specifier: workspace:*
         version: link:../../packages/platform-icons
@@ -533,6 +536,9 @@ importers:
       '@fastify/swagger-ui':
         specifier: ^3.0.0
         version: 3.1.0
+      '@metastate-foundation/delegation':
+        specifier: workspace:*
+        version: link:../../packages/delegation
       '@types/multer':
         specifier: ^1.4.13
         version: 1.4.13

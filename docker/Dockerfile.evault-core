@@ -21,6 +21,7 @@ COPY --from=prepare /app/out/json/ .
 # Copy full source for packages that need postinstall builds
 COPY --from=prepare /app/out/full/infrastructure/w3id infrastructure/w3id
 COPY --from=prepare /app/out/full/infrastructure/signature-validator infrastructure/signature-validator
+COPY --from=prepare /app/out/full/packages/delegation packages/delegation
 RUN pnpm install --frozen-lockfile
 # Build the project
 COPY --from=prepare /app/out/full/ .
