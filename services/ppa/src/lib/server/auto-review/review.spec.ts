@@ -107,8 +107,14 @@ function deps(options: {
         }),
         rules: async () => "rules",
         prompt: () => "prompt",
+        schemaIds: async () => [],
         ontologies: async () =>
-            options.ontologies ?? { registered: [], merged: [], blocking: [] },
+            options.ontologies ?? {
+                registered: [],
+                merged: [],
+                pending: [],
+                blocking: [],
+            },
         codex: async () => options.report ?? PASS,
         assess: async (_s, reviewerAnswers) => {
             const answers: DimensionAnswer[] = [
@@ -281,11 +287,17 @@ describe("reviewSubmission", () => {
         expect(recorded).toHaveLength(0);
     });
 
-    it("grants the domain of an ontology merged during the review", async () => {
+    it("grants the domain of a declared ontology merged during the review", async () => {
         const { d, recorded } = deps({
             ontologies: {
+                pending: [],
                 registered: [
-                    { id: "x", title: "Shipment", domain: "mobility" },
+                    {
+                        id: "x",
+                        title: "Shipment",
+                        domain: "mobility",
+                        declared: true,
+                    },
                 ],
                 merged: [
                     {
@@ -315,6 +327,7 @@ describe("reviewSubmission", () => {
             ontologies: {
                 registered: [],
                 merged: [],
+                pending: [],
                 blocking: [
                     {
                         rule: "Ontology registration",
@@ -331,6 +344,58 @@ describe("reviewSubmission", () => {
 
         expect(outcome.status).toBe("denied");
         expect(recorded[0].statement).toContain("[Ontology registration]");
+    });
+
+    it("asks for the domain of an ontology the code uses but the platform does not request", async () => {
+        const { d, recorded } = deps({
+            ontologies: {
+                registered: [
+                    {
+                        id: "a",
+                        title: "Shipment",
+                        domain: "mobility",
+                        declared: false,
+                    },
+                    {
+                        id: "b",
+                        title: "Package",
+                        domain: "mobility",
+                        declared: false,
+                    },
+                    {
+                        id: "c",
+                        title: "User",
+                        domain: "identity",
+                        declared: false,
+                    },
+                ],
+                merged: [],
+                pending: [],
+                blocking: [],
+            },
+        });
+        const outcome = await reviewSubmission(submission(), d);
+
+        expect(outcome.status).toBe("denied");
+        // Found only in the code, so it grants nothing by itself.
+        expect(recorded[0].submission.requestedDomains).toEqual(["identity"]);
+        expect(recorded[0].statement).toContain(
+            "[Requested access] .w3ds/platform.json — The code uses Shipment, Package, in the mobility domain, which the platform does not request.",
+        );
+        expect(recorded[0].statement).toContain('Add "mobility" to "domains"');
+        expect(recorded[0].statement).not.toContain("identity domain");
+    });
+
+    it("passes the ids found in the checkout to the ontology check", async () => {
+        const { d } = deps({});
+        let seen: string[] = [];
+        d.schemaIds = async (dir) => [`id-from-${dir}`];
+        d.ontologies = async (_s, ids) => {
+            seen = ids;
+            return { registered: [], merged: [], pending: [], blocking: [] };
+        };
+        await reviewSubmission(submission(), d);
+        expect(seen).toEqual(["id-from-/tmp/x"]);
     });
 
     it("cleans up the checkout even when Codex fails", async () => {

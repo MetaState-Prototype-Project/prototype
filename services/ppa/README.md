@@ -119,9 +119,12 @@ needed from L3 up.
 
 ### Ontology pull requests
 
-Every requested ontology must be in the registry on main. With
-`PPA_ONTOLOGY_PRS=on` and `gh` logged in with merge rights, the reviewer looks
-for the open pull request that adds a missing one and reviews it first:
+Platforms request access by domain and do not list their ontologies, so the
+reviewer reads the schema ids from the code: every UUID in the release is
+matched against the registry on main and the open ontology pull requests. Each
+ontology the code uses must be registered, and its domain must be one the
+platform requests. With `PPA_ONTOLOGY_PRS=on` and `gh` logged in with merge
+rights, a pull request that adds one the code uses is reviewed first:
 
 1. Exact rules are checked in code: only plain schema files under
    `services/ontology/schemas`, draft-07, a fresh UUIDv4, a published domain,

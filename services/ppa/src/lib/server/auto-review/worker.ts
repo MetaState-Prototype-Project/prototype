@@ -25,6 +25,7 @@ import { loadFramework } from "../framework";
 import type { Accreditation, Submission } from "../ontology";
 import { submissionSupersedesDecision } from "../submission-proof";
 import { checkoutCommit } from "./checkout";
+import { scanUuids } from "./code-ids";
 import { runCodex } from "./codex";
 import { ghCli } from "./github";
 import {
@@ -105,7 +106,9 @@ function productionDeps(): ReviewDeps {
         rules: () => loadRules(),
         prompt: buildPrompt,
         codex,
-        ontologies: (submission) => reviewOntologies(submission, ontologies),
+        schemaIds: scanUuids,
+        ontologies: (submission, codeIds) =>
+            reviewOntologies(submission, ontologies, codeIds),
         assess: (submission, answers) =>
             assess(submission, answers, "automated"),
         current: async (submission) => {
