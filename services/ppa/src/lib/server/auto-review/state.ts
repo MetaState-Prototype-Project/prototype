@@ -46,6 +46,12 @@ export interface AutoReviewJob {
     statement: string | null;
     /** Why the job stopped short of a decision; never shown to the applicant. */
     error: string | null;
+    /**
+     * Reviewed again after something it was denied for changed, such as an
+     * ontology pull request merging. May replace the reviewer's own denial,
+     * never a human's decision.
+     */
+    recheck?: boolean;
 }
 
 /**
@@ -124,6 +130,29 @@ export class JobStore {
         const jobs = (await this.list()).filter((j) => j.ename === ename);
         jobs.sort((a, b) => (a.queuedAt < b.queuedAt ? 1 : -1));
         return jobs[0] ?? null;
+    }
+
+    /**
+     * Puts denied applications back in the queue for another review. Returns
+     * how many were re-queued.
+     */
+    async recheck(keys: string[]): Promise<number> {
+        let count = 0;
+        for (const key of keys) {
+            const job = await this.get(key);
+            if (job?.status !== "denied") continue;
+            await this.put({
+                ...job,
+                status: "queued",
+                recheck: true,
+                attempts: 0,
+                startedAt: null,
+                finishedAt: null,
+                error: null,
+            });
+            count++;
+        }
+        return count;
     }
 
     /**

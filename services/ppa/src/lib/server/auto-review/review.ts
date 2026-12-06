@@ -12,6 +12,7 @@ import type { Assessed, DecisionInput, DecisionResult } from "../decision";
 import type { Submission } from "../ontology";
 import type { Checkout } from "./checkout";
 import type { CodexReport } from "./codex";
+import type { OntologyOutcome } from "./ontology-review";
 import type { Finding } from "./state";
 
 export interface ReviewDeps {
@@ -19,14 +20,27 @@ export interface ReviewDeps {
     framework(): Promise<Framework>;
     checkout(submission: Submission): Promise<Checkout>;
     rules(): Promise<string>;
-    prompt(submission: Submission, rules: string): string;
+    prompt(
+        submission: Submission,
+        rules: string,
+        ontologies: OntologyOutcome,
+    ): string;
+    /**
+     * Checks the requested ontologies are registered, reviewing and merging
+     * the pull requests that add any that are not.
+     */
+    ontologies(submission: Submission): Promise<OntologyOutcome>;
     codex(dir: string, prompt: string): Promise<CodexReport>;
     assess(
         submission: Submission,
         answers: DimensionAnswer[],
     ): Promise<Assessed>;
-    /** True when a decision is now in force for this exact application. */
-    decided(submission: Submission): Promise<boolean>;
+    /**
+     * True when a decision is in force for this exact application that this
+     * review must not replace. On a recheck the reviewer's own automated
+     * decision may be replaced; a human's never is.
+     */
+    decided(submission: Submission, recheck: boolean): Promise<boolean>;
     /**
      * True while this exact signed application is still the platform's
      * current one: not withdrawn, and not replaced by a newer application.
@@ -70,12 +84,17 @@ export function composeStatement(options: {
     summary: string;
     blocking: Finding[];
     advisories: Finding[];
+    merged?: OntologyOutcome["merged"];
 }): string {
     const { decision, level, maxLevel, limiting, summary } = options;
     const parts: string[] = [];
+    const merged = (options.merged ?? []).map(
+        (m) =>
+            `The ontology pull request ${m.url} (${m.titles.join(", ")}) passed the automated ontology review and has been merged into the registry.`,
+    );
 
     if (decision === "granted") {
-        parts.push(`Automated review: granted ${level}.`, summary);
+        parts.push(`Automated review: granted ${level}.`, summary, ...merged);
         // At the ceiling the identity floor is not what holds it back, even
         // when it caps the same level the policy would.
         if (limiting === "identity" && level !== maxLevel) {
@@ -93,7 +112,7 @@ export function composeStatement(options: {
             );
         }
     } else {
-        parts.push("Automated review: not accredited yet.", summary);
+        parts.push("Automated review: not accredited yet.", summary, ...merged);
         parts.push(
             `${REAPPLY}\n${options.blocking.map((f, i) => formatFinding(f, i + 1)).join("\n")}`,
         );
@@ -104,13 +123,27 @@ export function composeStatement(options: {
 export async function reviewSubmission(
     submission: Submission,
     deps: ReviewDeps,
+    options: { recheck?: boolean } = {},
 ): Promise<ReviewOutcome> {
+    // Ontologies first: a pull request that passes is merged whatever the
+    // app's own review finds, so the applicant has one thing less to wait on.
+    const ontologies = await deps.ontologies(submission);
+    // An ontology merged just now is not in the ontology service's listing
+    // yet, so its domain is added here rather than waiting for a redeploy.
+    const requestedDomains = [
+        ...new Set([
+            ...submission.requestedDomains,
+            ...ontologies.registered.map((o) => o.domain).filter(Boolean),
+        ]),
+    ];
+    const asked: Submission = { ...submission, requestedDomains };
+
     const checkout = await deps.checkout(submission);
     let report: CodexReport;
     try {
         report = await deps.codex(
             checkout.dir,
-            deps.prompt(submission, await deps.rules()),
+            deps.prompt(submission, await deps.rules(), ontologies),
         );
     } finally {
         await checkout.cleanup();
@@ -118,8 +151,8 @@ export async function reviewSubmission(
 
     // Problems PPA establishes itself are reported the same way as Codex's,
     // so the applicant gets one list of everything to fix.
-    const blocking = [...report.blocking];
-    if (submission.requestedDomains.length === 0) {
+    const blocking = [...report.blocking, ...ontologies.blocking];
+    if (asked.requestedDomains.length === 0) {
         blocking.push({
             rule: "Requested access",
             file: ".w3ds/platform.json",
@@ -167,7 +200,7 @@ export async function reviewSubmission(
     const granted =
         computed.level !== null &&
         blocking.length === 0 &&
-        submission.requestedDomains.length > 0;
+        asked.requestedDomains.length > 0;
     const decision = granted ? "granted" : "denied";
     const level = granted ? computed.level : null;
     const statement = composeStatement({
@@ -178,21 +211,25 @@ export async function reviewSubmission(
         summary: report.summary,
         blocking,
         advisories: report.advisories,
+        merged: ontologies.merged,
     });
 
     // A review can take minutes. Never overwrite a human who decided in the
     // meantime, and never decide an application that was withdrawn or replaced
     // while it ran — a replacement for the same version would otherwise be
     // granted on the old commit.
-    if (!(await deps.current(submission)) || (await deps.decided(submission))) {
+    if (
+        !(await deps.current(submission)) ||
+        (await deps.decided(submission, !!options.recheck))
+    ) {
         return { status: "skipped" };
     }
 
     await deps.record({
-        submission,
+        submission: asked,
         decision,
         level,
-        domains: submission.requestedDomains,
+        domains: asked.requestedDomains,
         statement,
         reviewerAnswers: answers,
         reviewedByEName: deps.reviewer,
