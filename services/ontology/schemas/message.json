@@ -463,19 +463,7 @@
           },
           "source": {
             "type": "string",
-            "enum": [
-              "voice",
-              "timing",
-              "owner",
-              "track",
-              "introduction",
-              "reading",
-              "pair",
-              "analysis",
-              "slide",
-              "organiser",
-              "programme"
-            ]
+            "description": "What the name rests on. An OPEN set that grows; known values: voice, timing, owner, track, organiser (verified); introduction, reading, pair, analysis, slide, programme (not verified). Decide trust by `verified`, never by this value; read an unknown value as unverified."
           },
           "verified": {
             "type": "boolean"
