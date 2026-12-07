@@ -25,7 +25,7 @@ Ordinary Git hosting still works for the code. What it cannot do is carry the pl
 | PPA certificate | Approval for one exact platform version |
 | Deployment eName | A verifiable record of one running deployment |
 
-GitW3 **records** deployments; it does not host them. Keep the user's existing hosting provider and pipeline.
+GitW3 **records** deployments, and can also **host** them: the **Deploy** tab's managed hosting builds a release's `Dockerfile` and runs it. Self-hosting stays fully supported; keep the user's existing provider and pipeline when they have one.
 
 ## The lifecycle
 
@@ -92,6 +92,24 @@ The key is the part to get right in code:
 - Validate at startup that the private key derives the expected public key.
 - Never commit `w3ds-deployment-key.json`, never ship it in a browser or mobile bundle, never expose it through an API, never paste it into a chat or a prompt. If asked to, stop and say why.
 - Using an existing key instead? Paste only the `z`-prefixed **public** key.
+
+## Managed hosting: what GitW3 provides
+
+On GitW3 managed hosting the app reads its configuration from environment variables that GitW3 sets. Use them as they are; never ask the user for these values, hardcode them, or commit them.
+
+| Variable | What it is |
+|---|---|
+| `PORT` | Port to listen on, on `0.0.0.0` |
+| `GITW3_URL` | The app's public https URL |
+| `GITW3_RELEASE`, `GITW3_COMMIT`, `GITW3_TARGET` | The deployed release tag, commit and deploy target |
+| `W3DS_DEPLOYMENT_ENAME` | The deployment's eName |
+| `W3DS_DEPLOYMENT_KEY_JSON` | The `w3ds-deployment-key.json` content. GitW3 generates and manages the key; never generate or print one |
+| `AAAS_URL` | Base URL of Awareness-as-a-Service |
+| `AAAS_TOKEN` | The platform's AaaS API key (`aaas_…`), provisioned automatically. Send it as `Authorization: Bearer ${AAAS_TOKEN}` to `${AAAS_URL}/api/packets`, `/api/subscriptions` and `/api/me` |
+
+`AAAS_TOKEN` is a server-side secret. Read it only on the server, never ship it to a browser or mobile bundle, and never log it. It grants the platform's AaaS access, not any user's: still check each record's eVault access policy before showing it to a user. `AAAS_TOKEN` may be missing for a moment after the first deploy; treat awareness as optional and keep the app working without it.
+
+Self-hosted deployments do not get these variables. Issue an API key in the AaaS portal and give it to the server as `AAAS_TOKEN` through the host's secret manager, with `AAAS_URL` set to `https://aaas.w3ds.metastate.foundation`.
 
 **PP-Auth SDK integration is marked coming soon in GitW3.** Leave a narrow integration boundary; do not invent a package name, endpoint, token format or wire protocol to fill the gap. See [protocols.md](protocols.md) and [Platform Authentication](https://docs.w3ds.metastate.foundation/docs/W3DS%20Protocol/Platform-Authentication) for what actually exists.
 

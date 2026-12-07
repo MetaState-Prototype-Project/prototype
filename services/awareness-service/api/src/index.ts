@@ -9,6 +9,7 @@ import { applicationRouter } from "./controllers/ApplicationController";
 import { authRouter } from "./controllers/AuthController";
 import { consumerRouter } from "./controllers/ConsumerController";
 import { ingestRouter } from "./controllers/IngestController";
+import { provisionRouter } from "./controllers/ProvisionController";
 import { queryRouter } from "./controllers/QueryController";
 import { subscriptionRouter } from "./controllers/SubscriptionController";
 import { systemRouter } from "./controllers/SystemController";
@@ -53,6 +54,7 @@ async function start(): Promise<void> {
     app.use(authRouter());
     app.use(applicationRouter());
     app.use(adminRouter());
+    app.use(provisionRouter());
 
     // Backward compat: keep every currently-registered platform receiving
     // everything, the same way evault-core's old fanout did.

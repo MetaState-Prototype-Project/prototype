@@ -27,6 +27,14 @@ export class ApiKey {
     @Column({ type: "varchar" })
     keyPrefix!: string;
 
+    /**
+     * Set on keys a trusted provisioner (GitW3) issues for one of its apps,
+     * e.g. `gitw3:target:42`. Issuing a key under a label revokes the older
+     * keys with that label, so each app holds exactly one.
+     */
+    @Column({ type: "varchar", nullable: true })
+    label!: string | null;
+
     @Column({ type: "boolean", default: false })
     revoked!: boolean;
 

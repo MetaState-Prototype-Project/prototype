@@ -27,6 +27,9 @@ subscription matching and retrying webhook delivery.
    land in a dead-letter table.
 5. **Portal** — platforms log in with W3DS, apply for access, and admins
    (`AAAS_ADMIN_ENAMES`) approve them. Approved consumers get API keys.
+6. **Provision** — a trusted provisioner (GitW3) issues keys for the platforms
+   it hosts through `/api/provision`, authenticated by `AAAS_PROVISION_SECRET`,
+   so hosted apps get `AAAS_TOKEN` without applying in the portal.
 
 ## Setup
 

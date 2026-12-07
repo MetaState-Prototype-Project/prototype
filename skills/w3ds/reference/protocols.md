@@ -182,6 +182,8 @@ The production delivery layer for the Awareness Protocol. Source: [Awareness as 
 
 Undifferentiated fanout → targeted delivery; no history → queryable; ungoverned access → access-controlled.
 
+**Credentials.** The query and subscription APIs take `Authorization: Bearer <aaas_ API key>`. Read the key from the `AAAS_TOKEN` environment variable and the base URL from `AAAS_URL`; never hardcode a key or ask for one in code. On GitW3 managed hosting both are set automatically for the platform (see [gitw3.md § Managed hosting](gitw3.md#managed-hosting-what-gitw3-provides)); elsewhere, issue a key in the AaaS portal and set them yourself. The key is a server-side secret.
+
 ## Signature formats
 
 Source: [Signature Formats](https://docs.w3ds.metastate.foundation/docs/W3DS%20Protocol/Signature-Formats).
