@@ -1,0 +1,176 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "af582b54-b9a0-4bd4-9a4a-1706f6983047",
+  "title": "ProductEvent",
+  "domain": "commerce",
+  "type": "object",
+  "description": "One entry in a product's history: a statement by one person, in the first person, about a product (a Product record). It is written to the AUTHOR's own eVault, like a message or a reaction, and signed by the author: nobody needs the product owner's permission, and nobody needs the other party's signature. Each person speaks only for themselves: whoever receives a product writes a `received` entry, whoever passes it on writes a `handedOver` entry. Nothing is written into the product's eVault: a reader finds entries by subscribing to this ontology (the awareness protocol) or by searching a known vault for entries whose `product` is the Product it is showing. Immutable: a correction is a new entry that names the one it corrects in `supersedes`. A reader shows an entry only if it re-reads the record from the vault named in the notification (never trusting the notification's own data), `authorization` verifies against `signerEName`'s keys, `signerEName` is the eName of the eVault the entry is stored in, and `product` names the Product being shown. Where the product is now, and who has it, are not stored: they are the latest `received` or `observed` entry, worked out when the history is shown.",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Id of this record (the MetaEnvelope id)."
+    },
+    "product": {
+      "type": "string",
+      "pattern": "^w3ds://envelope\\?id=@[^/\\s]+/[^/\\s]+$",
+      "description": "Envelope URI of the Product record this entry is about, `w3ds://envelope?id=@<product eName>/<Product record id>`. The entry itself is stored in the author's eVault, not the product's."
+    },
+    "kind": {
+      "type": "string",
+      "description": "What the author states. Readers show a kind they do not know as a note.",
+      "oneOf": [
+        {
+          "const": "received",
+          "title": "Received",
+          "description": "The author took the product into their care, from someone or from nowhere (found it, was given it). `counterparty` is who it came from."
+        },
+        {
+          "const": "handedOver",
+          "title": "Handed over",
+          "description": "The author gave the product to someone else or to an organisation. `counterparty` is who it went to."
+        },
+        {
+          "const": "observed",
+          "title": "Observed",
+          "description": "The author saw the product and states something about it (where it is, its condition, a repair) without receiving or giving it."
+        }
+      ]
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it happened, as the author states it (RFC 3339). It can be earlier than `createdAt`."
+    },
+    "counterparty": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The other party, when there is one: for `received` who the product came from, for `handedOver` who it went to. Absent when there was none or the author chooses not to say.",
+      "properties": {
+        "eName": {
+          "type": "string",
+          "pattern": "^@[^\\s]+$",
+          "description": "eName of the person or organisation, when it has an eVault."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The party in the author's words, for one without an eVault, e.g. a children's home."
+        }
+      },
+      "minProperties": 1
+    },
+    "place": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "Where it happened, as precisely as the author chooses to say. A statement by someone who may only know the city, not a registered Place.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The place in the author's words, e.g. \"Lviv railway station\"."
+        },
+        "locality": {
+          "type": "string",
+          "minLength": 1,
+          "description": "City, town or village, as in schema.org addressLocality."
+        },
+        "country": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$",
+          "description": "ISO 3166-1 alpha-2 country code, e.g. \"UA\"."
+        },
+        "geo": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "coordinates"
+          ],
+          "description": "A GeoJSON Point (RFC 7946, WGS 84).",
+          "properties": {
+            "type": {
+              "const": "Point"
+            },
+            "coordinates": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number"
+              },
+              "description": "[longitude, latitude], in that order, as GeoJSON requires."
+            }
+          }
+        }
+      }
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "What the author wants to say, in their words."
+    },
+    "images": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^w3ds://file\\?id=@[^\\s/]+/[^\\s]+$"
+      },
+      "description": "Photos of the product at that moment, as w3ds://file URIs."
+    },
+    "supersedes": {
+      "type": "string",
+      "pattern": "^w3ds://envelope\\?id=@[^/\\s]+/[^/\\s]+$",
+      "description": "Envelope URI of the ProductEvent this entry corrects, `w3ds://envelope?id=@<that entry's author eName>/<its id>`. Only its own author may correct an entry: a reader ignores `supersedes` when the two entries have different signers."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When this record was written (RFC 3339)."
+    },
+    "authorization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "signerEName",
+        "signedPayload",
+        "signature",
+        "signedAt"
+      ],
+      "description": "The author's wallet signature over this record: the author is `signerEName`. The signed string is `w3ds-product/v1`, a line break, then the JSON (keys sorted at every level, no spaces) of `{ontology, productEName, recordId, sha256, signedAt, signer}`: the schemaId of this ontology (ProductEvent), the eName of the product's eVault (the one in `product`), this record's `id`, the hex SHA-256 of the canonical JSON of this record without `authorization`, `signedAt`, and the signer's eName. The `w3ds-` prefix keeps a verifier of logins from accepting it, and the signature from being replayed as one.",
+      "properties": {
+        "signerEName": {
+          "type": "string",
+          "pattern": "^@[^\\s]+$",
+          "description": "eName of the author, the person who made the statement."
+        },
+        "signedPayload": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The exact string that was signed."
+        },
+        "signature": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The signature, as the eID wallet produces it."
+        },
+        "signedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When it was signed (RFC 3339)."
+        }
+      }
+    }
+  },
+  "required": [
+    "id",
+    "product",
+    "kind",
+    "occurredAt",
+    "createdAt",
+    "authorization"
+  ],
+  "additionalProperties": false
+}

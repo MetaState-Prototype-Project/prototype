@@ -1,0 +1,95 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "49b605fc-a09a-472c-ab93-5bf093bf6a18",
+  "title": "Product",
+  "domain": "commerce",
+  "type": "object",
+  "description": "A physical product with its own eVault: who it is and who controls its records. The earliest Product record naming its own eVault (`eName`) is that eVault's manifest, and a keyless eVault with one is of type `product`. Everything else about the product is a separate record with its own access rule: its description is a PersonalNote whose `about` points at this record, each photo is a `w3ds://file` upload tied to this record by a FileContext, and where the product has been is its history (ProductEvent records). Who may change what: `owner`, `editors` and `isOpen` change only in a version signed by the current owner (`authorization`); while `isOpen` is true anyone may also claim the product by writing a version, signed by themselves, that makes them `owner` and sets `isOpen` to false. `name` may be changed by the owner, by an editor, and by anyone while `isOpen` is true.",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Id of this record (the MetaEnvelope id)."
+    },
+    "eName": {
+      "type": "string",
+      "pattern": "^@[^\\s]+$",
+      "description": "eName of the product's own eVault, the one this record lives in."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What the product is, as people call it, e.g. \"Plush teddy bear, brown, 30 cm\". Short: longer words belong in a description note."
+    },
+    "owner": {
+      "type": "string",
+      "pattern": "^@[^\\s]+$",
+      "description": "eName of the person or organisation answerable for the product and in control of its records. The creator is the first owner."
+    },
+    "editors": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^@[^\\s]+$"
+      },
+      "description": "eNames the owner allows to add records to this eVault and to change this record's descriptive fields. Editors cannot change `owner`, `editors` or `isOpen`."
+    },
+    "isOpen": {
+      "type": "boolean",
+      "description": "True when the owner has let the product go (donated it, threw it away): anyone may then add records and change the descriptive fields, and anyone may claim the product, which makes them the owner and closes it again. Absent means false."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the product's eVault was set up (RFC 3339)."
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When this version of the record was written (RFC 3339)."
+    },
+    "authorization": {
+      "type": "object",
+      "description": "The wallet signature, by whoever set or last changed `owner`, `editors` or `isOpen`: the creator for the first version, then the current owner, or the claimant while `isOpen` is true. Required on every version that changes one of those three. It covers only those three fields, so an editor changing the name or description neither needs it nor invalidates it. The signed string is `w3ds-product/v1`, a line break, then the JSON (keys sorted at every level, no spaces) of `{ontology, productEName, recordId, sha256, signedAt, signer}`: the schemaId of this ontology, the eName of the product's eVault, this record's `id`, the hex SHA-256 of the canonical JSON of `{editors, isOpen, owner}` as in this record (`editors` absent counts as `[]`, `isOpen` absent as `false`), `signedAt`, and the signer's eName. The `w3ds-` prefix keeps a verifier of logins from accepting it, and the signature from being replayed as one.",
+      "properties": {
+        "signerEName": {
+          "type": "string",
+          "pattern": "^@[^\\s]+$",
+          "description": "eName of the signer."
+        },
+        "signedPayload": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The exact string that was signed, as described above."
+        },
+        "signature": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The signature, as the eID wallet produces it."
+        },
+        "signedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When it was signed (RFC 3339)."
+        }
+      },
+      "required": [
+        "signerEName",
+        "signedPayload",
+        "signature",
+        "signedAt"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "id",
+    "eName",
+    "name",
+    "owner",
+    "createdAt",
+    "updatedAt",
+    "authorization"
+  ],
+  "additionalProperties": false
+}
