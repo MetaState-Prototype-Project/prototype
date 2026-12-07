@@ -146,9 +146,24 @@ subscriptions and delivery status there.
 | `/api/packets`, `/api/subscriptions`, `/api/me/*` | `Authorization: Bearer` — an issued API key (`aaas_…`) **or** a W3DS portal session JWT |
 | `/api/applications/*` | W3DS portal session JWT |
 | `/api/admin/*` | W3DS portal session JWT whose eName is in `AAAS_ADMIN_ENAMES` |
+| `/api/provision/*` | `Authorization: Bearer <AAAS_PROVISION_SECRET>`, held only by GitW3 |
 
 API keys are stored only as SHA-256 hashes; the plaintext is shown exactly once
 on creation.
+
+### Keys for apps hosted on GitW3
+
+GitW3 provisions a key for every app it hosts, so those platforms skip the
+portal. On an app's first deploy GitW3 calls `POST /api/provision/keys` with
+the platform eName and a label naming the app (`gitw3:target:<id>`). AaaS
+approves the platform's consumer, creating it if needed, revokes any older key
+with that label and returns a new one. GitW3 stores it encrypted and sets it in
+the app's environment as `AAAS_TOKEN`, with `AAAS_URL`. Deleting the app calls
+`POST /api/provision/keys/revoke`.
+
+A platform an AaaS admin rejected or revoked stays blocked: provisioning
+returns `409` and the app deploys without a key. An admin can still reject a
+provisioned platform later, which disables its keys at once.
 
 ## API reference
 
@@ -185,6 +200,7 @@ AaaS is designed to be dropped in with **zero receiver-side changes**:
 | `AWARENESS_SERVICE_URL` | (evault-core) where to POST packets |
 | `AAAS_ADMIN_ENAMES` | Comma-separated admin eNames |
 | `AAAS_JWT_SECRET` | Signs portal session JWTs |
+| `AAAS_PROVISION_SECRET` | Shared with GitW3 to issue keys for hosted apps; empty disables `/api/provision` |
 | `AWARENESS_DELIVERY_POLL_MS` | Delivery engine poll interval (default 2000) |
 | `AWARENESS_DELIVERY_LEASE_MS` | Expiring worker lease duration (default 30000) |
 | `AWARENESS_DELIVERY_BATCH_TIMEOUT_MS` | Hard batch deadline (default 25000) |

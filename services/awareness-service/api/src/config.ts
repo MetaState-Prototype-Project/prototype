@@ -39,6 +39,11 @@ export const config = {
         .split(",")
         .map((e) => e.trim())
         .filter(Boolean),
+    /**
+     * Shared secret a trusted provisioner (GitW3) presents to issue API keys
+     * for platforms it hosts. Empty disables /api/provision.
+     */
+    provisionSecret: process.env.AAAS_PROVISION_SECRET ?? "",
     /** Secret used to sign portal session JWTs. */
     jwtSecret: process.env.AAAS_JWT_SECRET ?? "awareness-dev-secret",
     deliveryPollMs: Number.parseInt(

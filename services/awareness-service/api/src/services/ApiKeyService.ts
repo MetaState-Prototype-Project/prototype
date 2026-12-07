@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import type { EntityManager } from "typeorm";
 import { AppDataSource } from "../database/data-source";
 import { ApiKey } from "../database/entities/ApiKey";
 
@@ -16,13 +17,16 @@ export class ApiKeyService {
      */
     async issue(
         consumerId: string,
+        label: string | null = null,
+        manager: EntityManager = AppDataSource.manager,
     ): Promise<{ apiKey: ApiKey; plaintext: string }> {
         const plaintext = KEY_PREFIX + crypto.randomBytes(24).toString("hex");
-        const repo = AppDataSource.getRepository(ApiKey);
+        const repo = manager.getRepository(ApiKey);
         const apiKey = repo.create({
             consumerId,
             keyHash: this.hash(plaintext),
             keyPrefix: plaintext.slice(0, 12),
+            label,
             revoked: false,
         });
         await repo.save(apiKey);
