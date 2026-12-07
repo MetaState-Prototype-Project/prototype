@@ -30,9 +30,11 @@
         "text",
         "image",
         "file",
-        "system"
+        "system",
+        "call",
+        "whiteboard"
       ],
-      "description": "The type of message content"
+      "description": "The type of message content. `call` is a call or recording card (a call log entry, a recorded call, a dictaphone recording, or an analysis of a recording); `whiteboard` is one page of a board drawn during a call."
     },
     "mediaUrl": {
       "type": "string",
@@ -60,6 +62,498 @@
     "isArchived": {
       "type": "boolean",
       "description": "Whether the message is archived"
+    },
+    "senderEName": {
+      "type": "string",
+      "description": "eName of the author. `senderId` holds the author's User id; when that id is not known, writers put the eName there too"
+    },
+    "readByAt": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "description": "When each reader (by eName) read the message"
+    },
+    "isSystemMessage": {
+      "type": "boolean",
+      "description": "Legacy marker of an automatic message; no longer written"
+    },
+    "call": {
+      "type": "object",
+      "description": "The call this card describes",
+      "properties": {
+        "callId": {
+          "type": "string",
+          "description": "Id of the call (absent on an analysis of a file)"
+        },
+        "callType": {
+          "type": "string",
+          "enum": [
+            "audio",
+            "video"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "answered",
+            "missed",
+            "declined",
+            "ended"
+          ]
+        },
+        "initiator": {
+          "type": "string",
+          "description": "eName of who started the call"
+        },
+        "participants": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "eNames of the people in the call"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the call began"
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the call ended"
+        },
+        "durationSec": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Talk time in seconds; 0 when not known"
+        },
+        "tz": {
+          "type": "string",
+          "description": "IANA time zone of whoever started the recording, for reading spoken times"
+        },
+        "chatId": {
+          "type": "string",
+          "description": "The chat of the call"
+        }
+      },
+      "additionalProperties": false
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Copy of call.startedAt at the top level, so a reader that does not know `call` can find when the call was"
+    },
+    "endedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Copy of call.endedAt at the top level"
+    },
+    "durationSeconds": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Copy of call.durationSec at the top level; 0 when not known"
+    },
+    "recordingMode": {
+      "type": "string",
+      "enum": [
+        "egress",
+        "dictaphone"
+      ],
+      "description": "`egress`: recorded server-side by the SFU. `dictaphone`: one device's microphone in a room, or an analysis of a file or recording already in the chat. Absent: a call recorded by a participant's client, or not recorded"
+    },
+    "recordingLive": {
+      "type": "boolean",
+      "description": "The card was posted when a device recording started and it is still recording"
+    },
+    "recordedBy": {
+      "type": "string",
+      "description": "eName of whoever recorded it"
+    },
+    "recordingVault": {
+      "type": "string",
+      "description": "eName of the vault holding the media and this card"
+    },
+    "mediaUri": {
+      "type": "string",
+      "description": "w3ds:// file URI of the composite recording; empty string when there is none yet"
+    },
+    "mediaSegments": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "w3ds:// file URIs of the composite, in order, when it is split into pieces"
+    },
+    "segments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "uri": {
+            "type": "string",
+            "description": "w3ds:// file URI of this piece"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Absolute UTC moment the piece's first frame was captured"
+          },
+          "durationSec": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Length of the piece in seconds, probed from the file, not divided"
+          }
+        },
+        "required": [
+          "uri",
+          "startedAt",
+          "durationSec"
+        ],
+        "additionalProperties": false
+      },
+      "description": "The same pieces with their absolute UTC start and length, so a moment of the call can be found in the media without counting through gaps"
+    },
+    "mediaIsVideo": {
+      "type": "boolean",
+      "description": "Whether the composite carries video"
+    },
+    "tracks": {
+      "type": "array",
+      "description": "Per-speaker audio",
+      "items": {
+        "type": "object",
+        "properties": {
+          "eName": {
+            "type": "string",
+            "description": "Whose voice"
+          },
+          "uri": {
+            "type": "string",
+            "description": "w3ds:// file URI"
+          },
+          "mime": {
+            "type": "string",
+            "description": "Media type"
+          },
+          "offsetSec": {
+            "type": "number",
+            "description": "Where this track starts on the composite's clock, in seconds"
+          }
+        },
+        "required": [
+          "eName",
+          "uri"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "shots": {
+      "type": "array",
+      "description": "Photos taken during the recording",
+      "items": {
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "description": "The message carrying the photo"
+          },
+          "fileUri": {
+            "type": "string",
+            "description": "w3ds:// file URI of the photo"
+          },
+          "offsetSec": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Whole seconds from the recording's start"
+          },
+          "atMs": {
+            "type": "number",
+            "description": "Epoch ms when it was taken"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "recordingPauses": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number of pauses, i.e. gaps in the recording"
+    },
+    "recordingTake": {
+      "type": "integer",
+      "minimum": 2,
+      "description": "Which recording of this call this is; absent for the first"
+    },
+    "part": {
+      "type": "object",
+      "description": "The part of an event's programme this recording records",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "description": "Stable id of the programme part's Event"
+        },
+        "eventOwnerEName": {
+          "type": "string",
+          "description": "Vault holding that Event"
+        },
+        "title": {
+          "type": "string",
+          "description": "The part's title, as a fallback for readers who cannot read the Event"
+        }
+      },
+      "additionalProperties": false
+    },
+    "transcriptUri": {
+      "type": "string",
+      "description": "w3ds:// file URI of the transcript text; empty string while there is none"
+    },
+    "transcriptStatus": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "done",
+        "error",
+        "skipped",
+        "no_speech"
+      ],
+      "description": "Speech-to-text state. `pending`: being made. `no_speech`: the recogniser found no words — a fact about the recording, not a failure"
+    },
+    "transcriptRetries": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Speech-to-text attempts so far"
+    },
+    "transcriptRetryAt": {
+      "type": "string",
+      "description": "When the next attempt is due (date-time), or empty string when none is"
+    },
+    "transcriptUnasked": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "eNames of tracks never transcribed — the transcript is incomplete"
+    },
+    "analysisStatus": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "done",
+        "error",
+        "skipped",
+        "none"
+      ],
+      "description": "State of the reading of the transcript (summary, tasks, events). `pending`: being made right now. `done`: finished. `error`: failed (see analysisFailure). `skipped`: deliberately not made. `none`: never asked for"
+    },
+    "analysisFailure": {
+      "type": "string",
+      "enum": [
+        "supply",
+        "permanent"
+      ],
+      "description": "Why the analysis is in `error`: the model supply ran out (may be retried) or a permanent failure"
+    },
+    "callLanguage": {
+      "type": "string",
+      "description": "BCP-47 tag of the spoken language"
+    },
+    "callSummaryLine": {
+      "type": "string",
+      "description": "One-line topic of the call; the programme part's title when there is one"
+    },
+    "callSummary": {
+      "type": "string",
+      "description": "The summary text — a copy of the Summary envelope named by summaryRef, kept for readers that do not follow it"
+    },
+    "summaryRef": {
+      "type": "string",
+      "description": "w3ds://envelope URI of the Summary envelope"
+    },
+    "actionItems": {
+      "type": "array",
+      "description": "Tasks found in the conversation",
+      "items": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string"
+          },
+          "assignee": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "raisedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dueDate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "high",
+              "medium",
+              "low",
+              null
+            ]
+          },
+          "taskId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "description": "Calendar events agreed in the conversation",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "datetime": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attendees": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "speakers": {
+      "type": "array",
+      "description": "Who spoke, one row per transcript label",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "eName": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "voice",
+              "timing",
+              "owner",
+              "track",
+              "introduction",
+              "reading",
+              "pair",
+              "analysis",
+              "slide"
+            ]
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "high",
+              "low"
+            ]
+          },
+          "evidence": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The words or signal the attribution rests on; null when there is none to quote"
+          }
+        },
+        "required": [
+          "label"
+        ]
+      }
+    },
+    "transport": {
+      "type": "string",
+      "description": "How the call's media travelled (`livekit`)"
+    },
+    "fileId": {
+      "type": "string",
+      "description": "Whiteboard page: w3ds:// file URI of the page's SVG"
+    },
+    "file": {
+      "type": "object",
+      "description": "Whiteboard page: the SVG file's details",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "size": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "description": "Bytes; Meshenger writes it as a string"
+        },
+        "mimeType": {
+          "type": "string"
+        },
+        "width": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "description": "Pixels; Meshenger writes it as a decimal string"
+        },
+        "height": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "description": "Pixels; Meshenger writes it as a decimal string"
+        }
+      }
+    },
+    "sceneUri": {
+      "type": "string",
+      "description": "Whiteboard page: w3ds:// file URI of the editable scene"
+    },
+    "pageIndex": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Whiteboard page number, from 0"
+    },
+    "authors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Whiteboard page: who drew on it"
     }
   },
   "required": [
