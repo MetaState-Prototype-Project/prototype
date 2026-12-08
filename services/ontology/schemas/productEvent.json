@@ -4,7 +4,7 @@
   "title": "ProductEvent",
   "domain": "commerce",
   "type": "object",
-  "description": "One entry in a product's history: a statement by one person, in the first person, about a product (a Product record). It is written to the AUTHOR's own eVault, like a message or a reaction, and signed by the author: nobody needs the product owner's permission, and nobody needs the other party's signature. Each person speaks only for themselves: whoever receives a product writes a `received` entry, whoever passes it on writes a `handedOver` entry. Nothing is written into the product's eVault: a reader finds entries by subscribing to this ontology (the awareness protocol) or by searching a known vault for entries whose `product` is the Product it is showing. Immutable: a correction is a new entry that names the one it corrects in `supersedes`. A reader shows an entry only if it re-reads the record from the vault named in the notification (never trusting the notification's own data), `authorization` verifies against `signerEName`'s keys, `signerEName` is the eName of the eVault the entry is stored in, and `product` names the Product being shown. Where the product is now, and who has it, are not stored: they are the latest `received` or `observed` entry, worked out when the history is shown.",
+  "description": "One entry in a product's history: a statement by one person, in the first person, about a product (a Product record). It is written to the AUTHOR's own eVault, like a message or a reaction, and signed by the author: nobody needs the product owner's permission, and nobody needs the other party's signature. Each person speaks only for themselves: whoever receives a product writes a `received` entry, whoever passes it on writes a `handedOver` entry. Nothing is written into the product's eVault: a reader finds entries by subscribing to this ontology (the awareness protocol) or by searching a known vault for entries whose `product` is the Product it is showing. Photos of the product at that moment are linked to the entry with FileContext records (`contextRef` = this entry's envelope URI, `kind` `appearsIn`), as photos of the product itself are. Immutable: a correction is a new entry that names the one it corrects in `supersedes`. A reader shows an entry only if it re-reads the record from the vault named in the notification (never trusting the notification's own data), `authorization` verifies against `signerEName`'s keys, `signerEName` is the eName of the eVault the entry is stored in, and `product` names the Product being shown. Where the product is now, and who has it, are not stored: they are the latest `received` or `observed` entry, worked out when the history is shown.",
   "properties": {
     "id": {
       "type": "string",
@@ -70,15 +70,15 @@
           "minLength": 1,
           "description": "The place in the author's words, e.g. \"Lviv railway station\"."
         },
-        "locality": {
+        "addressLocality": {
           "type": "string",
           "minLength": 1,
-          "description": "City, town or village, as in schema.org addressLocality."
+          "description": "City, town or village, as the registry's address objects name it (`addressLocality`)."
         },
-        "country": {
+        "addressCountry": {
           "type": "string",
           "pattern": "^[A-Z]{2}$",
-          "description": "ISO 3166-1 alpha-2 country code, e.g. \"UA\"."
+          "description": "ISO 3166-1 alpha-2 country code, e.g. \"UA\" (`addressCountry`, restricted to the code)."
         },
         "geo": {
           "type": "object",
@@ -90,7 +90,8 @@
           "description": "A GeoJSON Point (RFC 7946, WGS 84).",
           "properties": {
             "type": {
-              "const": "Point"
+              "const": "Point",
+              "description": "The GeoJSON geometry type; always `Point`."
             },
             "coordinates": {
               "type": "array",
@@ -110,15 +111,6 @@
       "minLength": 1,
       "maxLength": 1000,
       "description": "What the author wants to say, in their words."
-    },
-    "images": {
-      "type": "array",
-      "uniqueItems": true,
-      "items": {
-        "type": "string",
-        "pattern": "^w3ds://file\\?id=@[^\\s/]+/[^\\s]+$"
-      },
-      "description": "Photos of the product at that moment, as w3ds://file URIs."
     },
     "supersedes": {
       "type": "string",
