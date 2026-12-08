@@ -263,6 +263,14 @@
       "description": "The event this one is a part of, as w3ds://envelope?id=@<vault>/<metaEnvelopeId> — the same form Relation.object and Event.location.placeUri use. This single field carries the whole structure of a programme: a conference, the branches running in parallel inside it, the sessions in a branch, the talks in a session, and whatever is put above a conference later. THE PARENT KEEPS NO LIST OF CHILDREN, on purpose: a list would be rewritten once per talk added, and each rewrite risks the audience of the record everyone is reading. ONE STRING AND NOT AN OBJECT, also on purpose: an eVault update replaces a sent value whole, so a nested {eventId, ownerEName} pair is destroyed by the very patch that re-parents a talk, while a string cannot be split. A URI that will not parse is dropped by the reader rather than treated as an error, as WVTTK declares for the same form. OBLIGATION ON THE WRITER: because this addresses an ENVELOPE, re-publishing a parent as a new envelope obliges the writer to re-point its children; this platform does not yet support editing a published event, so no such re-pointing has ever been needed. null and absent both mean the same thing — this event is a root.",
       "pattern": "^w3ds://envelope\\?id=@[0-9a-fA-F-]{36}/[^/?#]+$"
     },
+    "previousEditionUri": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The edition of the same recurring event that came before this one — last year's conference for this year's — as w3ds://envelope?id=@<vault>/<metaEnvelopeId> of that Event record, the same form parentUri uses. Written by the organiser's platform when a new edition is started from a past one; a reader uses it to link the two pages both ways (an invitation to the next edition on the past one's page, a link back to what happened last time on the new one). THE PAST EDITION KEEPS NO POINTER FORWARD, on purpose: it is a finished record, and rewriting it to name its successor would risk its audience for a link a reader can find by asking which events name it here. NOT parentUri: an edition is not a part of the one before it. null and absent both mean the same thing — a first edition, or one not started from an earlier one. A URI that will not parse is dropped by the reader.",
+      "pattern": "^w3ds://envelope\\?id=@[0-9a-fA-F-]{36}/[^/?#]+$"
+    },
     "position": {
       "type": "integer",
       "description": "Order among the events that share a parentUri, ascending, gaps permitted. Required because parentUri carries no order and a conference programme is ordered: the levels above a session — a branch, a year — have no time of their own, so a reader cannot fall back on startsAt to sort them. Ties are broken by startsAt and then by title, so that two renders of the same data agree."
