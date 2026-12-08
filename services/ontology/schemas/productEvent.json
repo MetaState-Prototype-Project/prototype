@@ -8,12 +8,13 @@
   "properties": {
     "id": {
       "type": "string",
-      "description": "Id of this record (the MetaEnvelope id)."
+      "description": "Id of this record: the MetaEnvelope id, a UUID.",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
     },
     "product": {
       "type": "string",
-      "pattern": "^w3ds://envelope\\?id=@[^/\\s]+/[^/\\s]+$",
-      "description": "Envelope URI of the Product record this entry is about, `w3ds://envelope?id=@<product eName>/<Product record id>`. The entry itself is stored in the author's eVault, not the product's."
+      "pattern": "^w3ds://@[^/\\s]+/[^/\\s]+$",
+      "description": "Envelope URI of the Product record this entry is about, `w3ds://@<product eName>/<Product record id>`. The entry itself is stored in the author's eVault, not the product's."
     },
     "kind": {
       "type": "string",
@@ -59,7 +60,7 @@
       },
       "minProperties": 1
     },
-    "place": {
+    "location": {
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
@@ -114,8 +115,8 @@
     },
     "supersedes": {
       "type": "string",
-      "pattern": "^w3ds://envelope\\?id=@[^/\\s]+/[^/\\s]+$",
-      "description": "Envelope URI of the ProductEvent this entry corrects, `w3ds://envelope?id=@<that entry's author eName>/<its id>`. Only its own author may correct an entry: a reader ignores `supersedes` when the two entries have different signers."
+      "pattern": "^w3ds://@[^/\\s]+/[^/\\s]+$",
+      "description": "Envelope URI of the ProductEvent this entry corrects, `w3ds://@<that entry's author eName>/<its id>`. Only its own author may correct an entry: a reader ignores `supersedes` when the two entries have different signers."
     },
     "createdAt": {
       "type": "string",
