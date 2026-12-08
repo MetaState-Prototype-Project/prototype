@@ -5,276 +5,43 @@
   "type": "object",
   "description": "A generated summary of a bounded subject — a call, or a day of conversation — stored ONCE on the subject's vault (the chat/group vault for a call, the group vault for a day digest) rather than recomputed per reader. `subject` names what is summarised; `actionItems`/`events` are structured extractions any platform may render or turn into Tasks/CalendarEvents. Cross-vault copies use the reference mixin (isReference + canonicalOwnerEName + canonicalSummaryId) — the canonical is never duplicated.",
   "properties": {
-    "id": {
-      "type": "string",
-      "description": "Body id"
-    },
-    "type": {
-      "type": "string",
-      "const": "summary"
-    },
+    "id": { "type": "string", "description": "Body id" },
+    "type": { "type": "string", "const": "summary" },
     "subject": {
       "type": "object",
       "description": "What is summarised. `kind` says what kind of thing, and a reader that does not know a kind ignores that Summary rather than guessing: `call` (one call; callId), `chat-day` / `chat-week` / `chat-month` (a chat's period; chatId, dayKey in the shape 2026-10-04 / 2026-W40 / 2026-10), `broadcast` (an air, cut to what was on air; ref = the BroadcastSession, callId = the call it read; one per broadcast per call), `broadcast-part` (ONE talk of an air; ref = the BroadcastSession, eventId + eventOwnerEName = the talk's Event — not one of the air's own Summaries, so a reader collecting those leaves it out), `recording` (a room recorded into a chat), `person` (one person's period across their chats; eName, dayKey). `day` is an older name for a chat's day. A Summary with no `kind` at all exists in live data (written before kinds were used); read it by its `ref`/`chatId`/`callId`, never as a period. `ref` is a w3ds envelope URI of the SOURCE that was read.",
       "properties": {
-        "kind": {
-          "type": "string",
-          "description": "See `subject`: call | chat-day | chat-week | chat-month | broadcast | broadcast-part | recording | person (older: day)."
-        },
-        "chatId": {
-          "type": "string"
-        },
-        "callId": {
-          "type": "string"
-        },
-        "dayKey": {
-          "type": "string",
-          "description": "YYYY-MM-DD for a day digest"
-        },
-        "ref": {
-          "type": "string"
-        },
-        "eventId": {
-          "type": "string",
-          "description": "For `broadcast-part`: the stable eventId from the body of the talk's Event (not its envelope id), as on BroadcastSession."
-        },
-        "eventOwnerEName": {
-          "type": "string",
-          "description": "For `broadcast-part`: the vault holding that Event."
-        }
+        "kind": { "type": "string", "description": "See `subject`: call | chat-day | chat-week | chat-month | broadcast | broadcast-part | recording | person (older: day)." },
+        "chatId": { "type": "string" },
+        "callId": { "type": "string" },
+        "dayKey": { "type": "string", "description": "YYYY-MM-DD for a day digest" },
+        "ref": { "type": "string" },
+        "eventId": { "type": "string", "description": "For `broadcast-part`: the stable eventId from the body of the talk's Event (not its envelope id), as on BroadcastSession." },
+        "eventOwnerEName": { "type": "string", "description": "For `broadcast-part`: the vault holding that Event." }
       }
     },
-    "summaryLine": {
-      "type": "string",
-      "description": "One-line headline"
-    },
-    "summary": {
-      "type": "string",
-      "description": "The full summary text"
-    },
-    "actionItems": {
-      "type": "array",
-      "items": {
-        "type": "object"
-      },
-      "description": "Structured to-dos extracted from the subject"
-    },
-    "events": {
-      "type": "array",
-      "items": {
-        "type": "object"
-      },
-      "description": "Structured calendar-shaped extractions"
-    },
-    "startedAt": {
-      "type": "string",
-      "format": "date-time",
-      "description": "When the summarised call actually started"
-    },
-    "endedAt": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "durationSeconds": {
-      "type": "number"
-    },
-    "generatedBy": {
-      "type": "string",
-      "description": "@-prefixed eName on whose behalf the summary was generated"
-    },
-    "generatedAt": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "isReference": {
-      "type": "boolean"
-    },
-    "canonicalOwnerEName": {
-      "type": "string"
-    },
-    "canonicalSummaryId": {
-      "type": "string"
-    },
-    "sharedBy": {
-      "type": "string"
-    },
-    "sharedAt": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "model": {
-      "type": "string",
-      "description": "The model that actually answered (the path may fail over)"
-    },
-    "promptVersion": {
-      "type": "string",
-      "description": "Which wording of the prompt produced this"
-    },
-    "derivedFrom": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "description": "What this summary was read from, by URI (e.g. the transcript File)"
-    },
-    "transcriptSegments": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "startSec": {
-            "type": "number"
-          },
-          "endSec": {
-            "type": "number"
-          },
-          "speaker": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "description": "Call/recording summary: where one point ends and the next begins, in seconds into the recording the transcript (derivedFrom) is of. Structure, no text. `speaker` is a LABEL resolved through the recording card's speakers[], never an identity; `null` means the segment exists and its speaker is not determined (the label has no speaker row) — not that nobody spoke."
-    },
-    "reactionNotes": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "note"
-        ]
-      },
-      "description": "Call or broadcast summary: a one-sentence READING of each reaction tapped during it (who reacted, whose point, about what), keyed by the reaction envelope's id. An inference under this Summary's model/promptVersion, never a quote."
-    },
-    "audience": {
-      "type": "object",
-      "properties": {
-        "summary": {
-          "type": "string"
-        },
-        "questions": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "gist": {
-                "type": "string",
-                "description": "Our restatement of a question, never a quotation"
-              },
-              "messageUri": {
-                "type": "string",
-                "description": "w3ds://envelope?id=@vault/<id> of the original message"
-              }
-            }
-          }
-        },
-        "derivedFrom": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "provenance": {
-          "type": "object",
-          "description": "Who made this reading and from what",
-          "properties": {
-            "app": {
-              "type": "string"
-            },
-            "auto": {
-              "type": "boolean"
-            },
-            "generatedAt": {
-              "type": "string",
-              "format": "date-time"
-            },
-            "model": {
-              "type": "string"
-            },
-            "promptVersion": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "description": "Broadcast summary: our reading of what the audience WROTE on the stage, apart from `summary` (what was SAID). Built only from messages shown on the stage."
-    },
-    "written": {
-      "type": "object",
-      "properties": {
-        "notes": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "messageUri": {
-                "type": "string",
-                "description": "w3ds://envelope?id=@vault/<id> of the message"
-              },
-              "note": {
-                "type": "string",
-                "description": "One sentence: who wrote, on whose point, about what. Never the words."
-              },
-              "aboutAt": {
-                "type": "string",
-                "format": "date-time",
-                "description": "Absolute instant where the point the message answered BEGAN; never later than the message. Absent when unknown."
-              }
-            },
-            "required": [
-              "messageUri",
-              "note"
-            ]
-          }
-        },
-        "derivedFrom": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Every message read, placed or not"
-        },
-        "provenance": {
-          "type": "object",
-          "description": "Who made this reading and from what",
-          "properties": {
-            "app": {
-              "type": "string"
-            },
-            "auto": {
-              "type": "boolean"
-            },
-            "generatedAt": {
-              "type": "string",
-              "format": "date-time"
-            },
-            "model": {
-              "type": "string"
-            },
-            "promptVersion": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "description": "Call summary: our reading of what people TYPED in the chat while the call ran, apart from `summary` (what was SAID), with its own provenance so a later run may add it. A comment is any human text Message in the chat inside the call's interval."
-    }
+    "summaryLine": { "type": "string", "description": "One-line headline" },
+    "summary": { "type": "string", "description": "The full summary text" },
+    "actionItems": { "type": "array", "items": { "type": "object" }, "description": "Structured to-dos extracted from the subject" },
+    "events": { "type": "array", "items": { "type": "object" }, "description": "Structured calendar-shaped extractions" },
+    "startedAt": { "type": "string", "format": "date-time", "description": "When the summarised call actually started" },
+    "endedAt": { "type": "string", "format": "date-time" },
+    "durationSeconds": { "type": "number" },
+    "generatedBy": { "type": "string", "description": "@-prefixed eName on whose behalf the summary was generated" },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "isReference": { "type": "boolean" },
+    "canonicalOwnerEName": { "type": "string" },
+    "canonicalSummaryId": { "type": "string" },
+    "sharedBy": { "type": "string" },
+    "sharedAt": { "type": "string", "format": "date-time" },
+    "model": {"type": "string", "description": "The model that actually answered (the path may fail over)"},
+    "promptVersion": {"type": "string", "description": "Which wording of the prompt produced this"},
+    "derivedFrom": {"type": "array", "items": {"type": "string"}, "description": "What this summary was read from, by URI (e.g. the transcript File)"},
+    "transcriptSegments": {"type": "array", "items": {"type": "object", "properties": {"startSec": {"type": "number"}, "endSec": {"type": "number"}, "speaker": {"type": ["string", "null"]}}}, "description": "Call/recording summary: where one point ends and the next begins, in seconds into the recording the transcript (derivedFrom) is of. Structure, no text. `speaker` is a LABEL resolved through the recording card's speakers[], never an identity; `null` means the segment exists and its speaker is not determined (the label has no speaker row) — not that nobody spoke."},
+    "reactionNotes": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "note": {"type": "string"}}, "required": ["id", "note"]}, "description": "Call or broadcast summary: a one-sentence READING of each reaction tapped during it (who reacted, whose point, about what), keyed by the reaction envelope's id. An inference under this Summary's model/promptVersion, never a quote."},
+    "audience": {"type": "object", "properties": {"summary": {"type": "string"}, "questions": {"type": "array", "items": {"type": "object", "properties": {"gist": {"type": "string", "description": "Our restatement of a question, never a quotation"}, "messageUri": {"type": "string", "description": "w3ds://envelope?id=@vault/<id> of the original message"}}}}, "derivedFrom": {"type": "array", "items": {"type": "string"}}, "provenance": {"type": "object", "description": "Who made this reading and from what", "properties": {"app": {"type": "string"}, "auto": {"type": "boolean"}, "generatedAt": {"type": "string", "format": "date-time"}, "model": {"type": "string"}, "promptVersion": {"type": "string"}}}}, "description": "Broadcast summary: our reading of what the audience WROTE on the stage, apart from `summary` (what was SAID). Built only from messages shown on the stage."},
+    "written": {"type": "object", "properties": {"notes": {"type": "array", "items": {"type": "object", "properties": {"messageUri": {"type": "string", "description": "w3ds://envelope?id=@vault/<id> of the message"}, "note": {"type": "string", "description": "One sentence: who wrote, on whose point, about what. Never the words."}, "aboutAt": {"type": "string", "format": "date-time", "description": "Absolute instant where the point the message answered BEGAN; never later than the message. Absent when unknown."}}, "required": ["messageUri", "note"]}}, "derivedFrom": {"type": "array", "items": {"type": "string"}, "description": "Every message read, placed or not"}, "provenance": {"type": "object", "description": "Who made this reading and from what", "properties": {"app": {"type": "string"}, "auto": {"type": "boolean"}, "generatedAt": {"type": "string", "format": "date-time"}, "model": {"type": "string"}, "promptVersion": {"type": "string"}}}}, "description": "Call summary: our reading of what people TYPED in the chat while the call ran, apart from `summary` (what was SAID), with its own provenance so a later run may add it. A comment is any human text Message in the chat inside the call's interval."}
   },
-  "required": [
-    "id",
-    "type",
-    "subject"
-  ],
+  "required": ["id", "type", "subject"],
   "additionalProperties": true
 }
