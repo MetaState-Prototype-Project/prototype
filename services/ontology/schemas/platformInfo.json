@@ -1,0 +1,59 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "18a83870-04cf-4694-817a-edf037d7b256",
+  "title": "PlatformInfo",
+  "domain": "storage",
+  "description": "One document a platform publishes about itself, in its OWN platform eVault: a page for the people who use it, for the platform directory, for AI agents and automation that integrate with it, or describing which ontologies it reads and writes and how. One record per document; the platform rewrites it whenever the document changes. Each record is judged on its own; the ontology has no rule across records. A platform normally keeps one record per title, but two records with the same title or audience, two records with identical content, two records that point to the same File, and a newer record with an earlier updatedAt than an older one are all valid. The body is in `content`, either as a pointer (a w3ds://file URI of a Markdown file uploaded with uploadFile, which a reader dereferences) or as the Markdown text itself, inline. The record has exactly the four fields below; any other field, including an `id`, makes it invalid (the record's identity is its MetaEnvelope id). The platform's identity and released versions are GitW3's to publish (.w3ds/platform.json); this is the prose that explains them.",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "pattern": "^[^\\s​‌‍⁠﻿](?:[^\\n\\r\\u000b\\u000c\\u0085\\u2028\\u2029]*[^\\s​‌‍⁠﻿])?(?![\\s\\S])",
+      "description": "The document's title, e.g. 'Getting started', 'Ontology: Workgroup'. One line with no leading or trailing whitespace or zero-width character (U+200B, U+200C, U+200D, U+2060, U+FEFF), and at least one character; an empty, whitespace-only, padded (including with zero-width characters) or multi-line title is invalid. Titles need not be unique (a platform normally reuses one title per document so that a rewrite replaces it)."
+    },
+    "audience": {
+      "type": "string",
+      "enum": [
+        "user",
+        "marketplace",
+        "agents",
+        "ontology-spec"
+      ],
+      "description": "Who the document is for: 'user' — the platform's own users; 'marketplace' — the platform directory and other platforms deciding whether to link; 'agents' — AI agents and automation integrating with the platform's data; 'ontology-spec' — integrators reading which ontologies the platform reads and writes, and how"
+    },
+    "content": {
+      "type": "string",
+      "allOf": [
+        {
+          "pattern": "[^\\s​‌‍⁠﻿]"
+        },
+        {
+          "anyOf": [
+            {
+              "pattern": "^w3ds://file\\?id=@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])"
+            },
+            {
+              "not": {
+                "pattern": "^w3ds://file"
+              }
+            }
+          ]
+        }
+      ],
+      "description": "The document's Markdown body, in one of two forms. (1) A pointer: w3ds://file?id=@<eName>/<id>, where <eName> is the lower-case UUID of the vault that holds the file (normally the platform's own) and <id> is the lower-case UUID of the File MetaEnvelope (ontology w3ds-file-v1) created by uploadFile; the reader dereferences it. The pointer's eName names the vault the File is looked up in, which may be any vault, not only the vault holding this record; the File must exist in that vault and be a File record: a pointer to a record that does not exist, or that is not a File, makes the record invalid (the schema cannot check this; a reader does when it dereferences). Upper-case letters or any other id form make the pointer malformed and the record invalid. (2) The Markdown text itself, inline: any string that does not start with 'w3ds://file' and holds at least one character that is not whitespace or a zero-width character (U+200B, U+200C, U+200D, U+2060, U+FEFF). A string that starts with 'w3ds://file' is always read as a pointer and must be well-formed; an empty content, or one made only of whitespace and zero-width characters, is invalid."
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the document was last published, as an RFC 3339 date-time with a timezone: date and time joined by 'T' (lower-case t and z are accepted; a space instead of T is invalid), seconds 00 to 59 (a leap second 60 is invalid), fractional seconds allowed, and an offset (+02:00, -00:00) or Z. A date-only value, a value without a timezone, an epoch number or an impossible date is invalid. A time later than 5 minutes after the moment the record is stored is invalid (it cannot be in the future); an earlier one is valid.",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\d[Tt]([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d+)?([Zz]|[+-]([01]\\d|2[0-3]):[0-5]\\d)(?![\\s\\S])"
+    }
+  },
+  "required": [
+    "title",
+    "audience",
+    "content",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
