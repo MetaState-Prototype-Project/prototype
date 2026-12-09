@@ -26,6 +26,11 @@
       "type": "string",
       "description": "The user's family name"
     },
+    "birthDate": {
+      "type": "string",
+      "format": "date",
+      "description": "The user's date of birth (YYYY-MM-DD), as the user states it on their profile"
+    },
     "email": {
       "type": "string",
       "format": "email",
