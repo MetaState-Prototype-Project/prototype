@@ -3,47 +3,91 @@
   "schemaId": "0f9a3cb8-4a9f-4b5f-a1fa-3a4c2eb1f408",
   "title": "Membership",
   "domain": "community",
+  "description": "One person's membership of an organisation (parentType 'company': an Organization record, formal or informal) or of a project (parentType 'project': a Project record). A membership has one canonical record, in the parent's own eVault, and may have a reference in the member's own eVault that points at it (a pointer, never a copy). Rules for the whole record: every eName is '@' followed by a lower-case UUID and names an existing identity; every MetaEnvelope id is a lower-case UUID; the formats are enforced (date = YYYY-MM-DD, date-time = RFC 3339); a record that breaks any of them is invalid. A person has at most one open canonical membership per parent (open: no `endedAt`, or an `endedAt` after the moment of reading): two open records for the same memberEName and parentId are never valid together, also when one of them is already stored in the vault and also when both start in the future. Two different records under one MetaEnvelope id are never valid together. Across the versions of one canonical record, id, parentType, parentId, parentEName, memberEName, canonicalOwnerEName and createdAt never change, updatedAt never goes back, and a version may not remove an endedAt an earlier version set (a re-join is a new record); a version breaking any of these is invalid. Fields are left out when unknown; none is ever null.",
   "oneOf": [
     {
       "title": "CanonicalMembership",
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "The MetaEnvelope id this record is stored under, as a lower-case UUID. A different value makes the record invalid."
         },
         "parentType": {
           "type": "string",
           "enum": [
             "company",
             "project"
-          ]
+          ],
+          "description": "What the member belongs to. 'company': an Organization record (which also covers associations and informal communities; the value keeps its historical name). 'project': a Project record."
         },
         "parentId": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "MetaEnvelope id (lower-case UUID) of the parent record, stored in parentEName's eVault: an Organization record when parentType is 'company', a Project record when it is 'project'. A record of another kind, or no record, makes this record invalid. The kind of identity that owns the vault is not checked: any vault holding that record keeps it valid."
         },
         "parentEName": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "eName of the eVault that holds the parent record."
         },
         "memberEName": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "eName of the member: a person. An eName naming a community, company or platform, or no existing identity, makes the record invalid."
         },
         "role": {
           "type": "string",
           "enum": [
             "participant",
             "admin"
-          ]
+          ],
+          "description": "'admin' for a person in charge of the parent, 'participant' for everyone else. For an organisation it mirrors who is in charge there (its directors, or without a board its GroupManifest admins); if the two disagree the record is still valid, and readers follow the Organization."
         },
         "canonicalOwnerEName": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "eName of the eVault this canonical record is stored in. A value naming any other identity makes the record invalid. It must be the same eName as parentEName: the canonical record lives in the parent's own vault; otherwise the record is invalid."
         },
         "createdAt": {
           "type": "string",
-          "format": "date-time"
+          "format": "date-time",
+          "description": "When this record was first written. Not later than updatedAt; otherwise the record is invalid. It may be earlier than the moment the eVault stored the first version (for example a membership carried over from an older record); valid."
         },
         "updatedAt": {
           "type": "string",
-          "format": "date-time"
+          "format": "date-time",
+          "description": "When this version was written. Not earlier than createdAt. Neither createdAt nor updatedAt may lie after the moment the record is read (a value equal to that moment is valid); a record breaking either rule is invalid."
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date",
+          "description": "The day the member joined, as the parent records it (YYYY-MM-DD). May be earlier than createdAt, e.g. for a member who joined before the record was written. It may also be later than createdAt (a membership recorded before it starts); valid."
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the membership ends or ended. Left out while it lasts. It may lie in the future (a planned end): the person counts as a member until then, and not after. Its date, read in the offset it is written with (2026-09-15T01:00:00+02:00 is 15 September), is never earlier than startedAt; otherwise the record is invalid. It may be earlier than createdAt (a membership recorded after it ended); valid. A record with endedAt is kept as history, never deleted."
+        },
+        "membershipTypeId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "For an organisation: the member's kind of membership, the id (a lower-case UUID) of one of the parent Organization's membershipTypes; any other string makes the record invalid. An id in UUID form that the Organization does not list is valid: the member then has no kind. A kind grants no rights by itself. On a 'project' membership this field makes the record invalid, even when empty.",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "fields": {
+          "type": "object",
+          "description": "For an organisation: this member's values for the extra facts of the parent Organization's membership kinds, keyed by membershipTypes[].fields[].id (lower-case UUIDs; any other key makes the record invalid). Each value fits its field's kind: 'text' a non-empty string without leading or trailing whitespace, 'date' an existing calendar date as YYYY-MM-DD, 'boolean' true or false; a value that does not fit makes the record invalid. Values for the fields of any of the Organization's kinds are allowed, not only the member's own kind. A key that no kind of the Organization defines (for example a value kept from an earlier kind) is valid, and its value is checked only for being a string or a boolean ('' is valid there). On a 'project' membership this field makes the record invalid, even when empty.",
+          "propertyNames": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "additionalProperties": {
+            "type": [
+              "string",
+              "boolean"
+            ]
+          }
         }
       },
       "required": [
@@ -57,7 +101,8 @@
         "createdAt",
         "updatedAt"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "The canonical membership record, stored in the parent's eVault."
     },
     {
       "title": "MembershipReference",
@@ -67,13 +112,19 @@
           "const": true
         },
         "canonicalMembershipId": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "MetaEnvelope id (lower-case UUID) of the canonical Membership this reference points at, stored in canonicalOwnerEName's eVault. Pointing at another kind of record, or at nothing, makes this record invalid."
         },
         "canonicalOwnerEName": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "eName of the eVault that holds the canonical Membership."
         },
         "canonicalEnvelopeId": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "The same MetaEnvelope id as canonicalMembershipId; a different value makes the record invalid. Kept for compatibility."
         }
       },
       "required": [
@@ -82,7 +133,8 @@
         "canonicalOwnerEName",
         "canonicalEnvelopeId"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "A reference to a canonical membership, stored in the eVault of that membership's member (memberEName of the canonical record); a reference in any other vault is invalid. It carries no membership facts: read the canonical record. A reference to an ended membership (one with endedAt) is valid. A vault holds at most one reference to a given canonical membership: two are invalid together."
     }
   ]
 }
