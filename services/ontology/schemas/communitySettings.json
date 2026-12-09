@@ -1,0 +1,184 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "6e56fb12-67bd-4768-8c43-c4cd9a3cfe65",
+  "title": "CommunitySettings",
+  "domain": "community",
+  "description": "How one community or organisation looks and behaves on the eCommons platforms, in the vault of that organisation: its URL name, its colours and font, the emoji and order of its membership types and availability kinds, which membership types carry a vote, each member's partner (a household link between two members) and each workgroup's colour. Normally one record per organisation; a platform that changes a setting rewrites the whole record. If a vault holds two records for one organisation (two ids), both are valid and the one with the newest updatedAt decides (equal: either). The same id twice in one vault is invalid; the same id in two organisations' vaults is valid. It holds presentation and platform settings only: who the organisation is is its Organization record, who belongs is Membership, and a person's availability is MemberAvailability. Records are judged on their own. Free-text values (slug, font, names, emoji) have no maximum length. Every eName or reference named below must exist; an eName that is not a person, an organisation or a record of the stated kind makes the record invalid, but the schema cannot check that: a reader does. Sharing is never an error: two items with the same sortOrder, two availability kinds with the same state, two types or kinds with the same emoji and two workgroups with the same colour are all valid. The slug need not be unique across organisations (that is a platform's business, not a rule of this ontology) and need not match the organisation's name.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])",
+      "description": "The id of this record's own MetaEnvelope, as a lower-case UUID. It is unique in the vault: the id of another record in the same vault makes the record invalid"
+    },
+    "organizationEName": {
+      "type": "string",
+      "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])",
+      "description": "The eName of the organisation these settings belong to: the vault the record is stored in. It must be the eName of an existing community or company; a person, a platform or an eName that exists nowhere makes the record invalid. It must be the vault the record is stored in: a record whose organizationEName names another vault is invalid (a reader knows the vault it reads the record from)"
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?![\\s\\S])",
+      "description": "The organisation's name in a web address, e.g. 'de-woonwolk': lower-case letters and digits in words joined by single hyphens. Any such value is valid; it need not match the organisation's name"
+    },
+    "branding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "photoUrl": {
+          "type": "string",
+          "description": "A banner or cover photo: an absolute http or https URL, with no whitespace or zero-width character anywhere in it. The scheme is case-insensitive ('HTTPS://' is valid) and non-ASCII characters, such as an internationalised host name, are allowed. Any other scheme (for example a w3ds:// link) is invalid. The URL need not resolve or point to an image. A host is required ('https://' alone is invalid)",
+          "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://[^\\s\\u200b\\u200c\\u200d\\u2060\\ufeff]+(?![\\s\\S])"
+        },
+        "primaryColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}(?![\\s\\S])",
+          "description": "The main colour, as #RRGGBB"
+        },
+        "titleFont": {
+          "type": "string",
+          "pattern": "^[^\\s​‌‍⁠﻿](?:[^\\n\\r\\u000b\\u000c\\u0085\\u2028\\u2029]*[^\\s​‌‍⁠﻿])?(?![\\s\\S])",
+          "description": "The font family used for titles, e.g. 'Playfair Display'. Any trimmed one-line text is valid: the font need not exist or be installed (whitespace and the zero-width characters U+200B, U+200C, U+200D, U+2060, U+FEFF do not count as content, so a value made only of them is invalid)"
+        }
+      },
+      "description": "How the organisation's pages look. At least one of the three properties; an empty object is invalid",
+      "minProperties": 1
+    },
+    "membershipTypes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])",
+            "description": "The id of a membership type on the organisation's Organization record (membershipTypes[].id)"
+          },
+          "emoji": {
+            "type": "string",
+            "pattern": "^[^\\s​‌‍⁠﻿](?:[^\\n\\r\\u000b\\u000c\\u0085\\u2028\\u2029]*[^\\s​‌‍⁠﻿])?(?![\\s\\S])",
+            "description": "A short label shown beside the type, normally one emoji. Any trimmed one-line text is valid ('abc', two emoji, a non-Latin character); it is not checked to be an emoji (whitespace and the zero-width characters U+200B, U+200C, U+200D, U+2060, U+FEFF do not count as content, so a value made only of them is invalid)"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Position in lists, lowest first. A whole number; 2.0 counts as 2 and is valid, 2.5 and negative numbers are invalid"
+          },
+          "votingRights": {
+            "type": "boolean",
+            "description": "Whether members of this type may vote in polls: true or false. Absent means the platform's default, and the record is valid"
+          }
+        }
+      },
+      "description": "Presentation and voting settings for the membership types of the Organization record. Each id must be the id of a type on the Organization record stored in the same vault as these settings (the one named by organizationEName; membershipTypes[].id), otherwise the record is invalid; a type with no item here is valid and uses the platform's defaults. The same id twice makes the record invalid, even when the two items differ",
+      "minItems": 1
+    },
+    "availabilityKinds": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "state"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[^\\s​‌‍⁠﻿](?:[^\\n\\r\\u000b\\u000c\\u0085\\u2028\\u2029]*[^\\s​‌‍⁠﻿])?(?![\\s\\S])",
+            "description": "The kind's name, equal (case-sensitive) to the typeName a MemberAvailability record carries, e.g. 'Holiday' (whitespace and the zero-width characters U+200B, U+200C, U+200D, U+2060, U+FEFF do not count as content, so a value made only of them is invalid)"
+          },
+          "emoji": {
+            "type": "string",
+            "pattern": "^[^\\s​‌‍⁠﻿](?:[^\\n\\r\\u000b\\u000c\\u0085\\u2028\\u2029]*[^\\s​‌‍⁠﻿])?(?![\\s\\S])",
+            "description": "A short label shown beside the kind, normally one emoji. Any trimmed one-line text is valid; it is not checked to be an emoji (whitespace and the zero-width characters U+200B, U+200C, U+200D, U+2060, U+FEFF do not count as content, so a value made only of them is invalid)"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Position in lists, lowest first. A whole number; 2.0 counts as 2 and is valid, 2.5 and negative numbers are invalid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "away",
+              "busy",
+              "dnd"
+            ],
+            "description": "The MemberAvailability state a record of this kind is published with"
+          }
+        }
+      },
+      "description": "The kinds of absence members of this organisation can choose. Names are unique, compared case-sensitively ('Holiday' and 'holiday' are two kinds; the same name twice makes the record invalid, even when the two items differ)",
+      "minItems": 1
+    },
+    "partners": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])"
+        },
+        "description": "Two members of the organisation, by eName, who are partners of each other"
+      },
+      "description": "Which members are partners of each other: a household link between two members of the organisation, shown beside each member (for example a supporting 'Active partner' linked to the full member they live with). It has no effect on voting or attendance. One item per pair; an item means both are partners of each other. Both must be existing people who are members of this organisation, different from each other; a person who is not a member (or who has left) makes the record invalid. The same pair twice (in either order) is invalid, and a person in more than one pair is invalid. A partner's membership type and voting rights are unrelated to the pair: any combination is valid. The schema cannot check membership, duplicates or people in several pairs; a reader does"
+    },
+    "workgroups": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workgroup",
+          "color"
+        ],
+        "properties": {
+          "workgroup": {
+            "type": "string",
+            "pattern": "^w3ds://@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])",
+            "description": "A Workgroup record, as w3ds://@<eName>/<id>"
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}(?![\\s\\S])",
+            "description": "The workgroup's colour, as #RRGGBB"
+          }
+        }
+      },
+      "description": "The display colour of each workgroup. Each item names an existing Workgroup record, in any vault (not only this organisation's), once only: the same workgroup twice, even with two colours, is invalid, and so is a link to a record that does not exist or is not a Workgroup",
+      "minItems": 1
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the record was first written. Not later than updatedAt (otherwise invalid), and not later than 5 minutes after the moment the vault accepts the write (never the reader's own clock). An RFC 3339 date-time with a timezone (Z or an offset); a value without a timezone, a date alone, an epoch number or an impossible date is invalid",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\d[Tt]([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d+)?([Zz]|[+-]([01]\\d|2[0-3]):[0-5]\\d)(?![\\s\\S])"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the record was last written. Not earlier than createdAt (otherwise invalid), and not later than 5 minutes after the moment the vault accepts the write (never the reader's own clock) (otherwise invalid). An RFC 3339 date-time with a timezone (Z or an offset); a value without a timezone, a date alone, an epoch number or an impossible date is invalid",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\d[Tt]([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d+)?([Zz]|[+-]([01]\\d|2[0-3]):[0-5]\\d)(?![\\s\\S])"
+    }
+  },
+  "required": [
+    "id",
+    "organizationEName",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
