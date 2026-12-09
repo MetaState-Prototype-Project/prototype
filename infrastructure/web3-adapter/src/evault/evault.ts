@@ -9,6 +9,37 @@ export interface MetaEnvelope {
 	w3id: string;
 }
 
+/**
+ * A user's latest login on this platform, signed by their wallet (a
+ * `w3ds-mandate/v1` payload). The platform keeps it from the login and
+ * presents it whenever it writes for that user.
+ */
+export interface AuthMandate {
+	payload: string;
+	signature: string;
+}
+
+/** Looks up the stored mandate for a user, or nothing when there is none. */
+export type MandateProvider = (
+	ename: string,
+) => Promise<AuthMandate | null | undefined>;
+
+/** Who a write is made for, when the platform acts on a user's behalf. */
+export interface ActingFor {
+	onBehalfOf?: string;
+}
+
+/**
+ * The `X-AUTH-MANDATE` value: base64url of `{payload, signature}`, the same
+ * encoding as `encodeMandateHeader` in @metastate-foundation/delegation.
+ */
+export function encodeMandateHeader(mandate: AuthMandate): string {
+	return Buffer.from(
+		JSON.stringify({ payload: mandate.payload, signature: mandate.signature }),
+		"utf8",
+	).toString("base64url");
+}
+
 // Configuration constants
 const CONFIG = {
 	REQUEST_TIMEOUT: 5000, // 5 seconds
@@ -180,10 +211,54 @@ export class EVaultClient {
 	private healthCheckFailures: Map<string, number> = new Map();
 	private lastHealthCheck: Map<string, number> = new Map();
 
+	/**
+	 * @param mandateProvider - Optional. With it, writes made for a user carry
+	 *   `X-ON-BEHALF-OF` and the user's mandate; without it, requests are sent
+	 *   exactly as before.
+	 */
 	constructor(
 		private registryUrl: string,
 		private platform: string,
+		private mandateProvider?: MandateProvider,
 	) {}
+
+	/**
+	 * Headers that let the eVault treat a write as the user's own. Sent only
+	 * when a mandate exists: an unbacked `X-ON-BEHALF-OF` would be ignored by
+	 * the eVault anyway, so nothing is claimed without one.
+	 */
+	private async actingHeaders(
+		acting?: ActingFor,
+	): Promise<Record<string, string> | undefined> {
+		const onBehalfOf = acting?.onBehalfOf;
+		if (!onBehalfOf || !this.mandateProvider) return undefined;
+		let mandate: AuthMandate | null | undefined;
+		try {
+			mandate = await this.mandateProvider(onBehalfOf);
+		} catch (error) {
+			if (!process.env.CI && !process.env.VITEST) {
+				console.error("Failed to look up auth mandate:", error);
+			}
+			return undefined;
+		}
+		if (!mandate?.payload || !mandate.signature) return undefined;
+		return {
+			"X-ON-BEHALF-OF": onBehalfOf,
+			"X-AUTH-MANDATE": encodeMandateHeader(mandate),
+		};
+	}
+
+	/** Sends a request, adding per-request headers only when there are any. */
+	private send<T>(
+		client: GraphQLClient,
+		document: string,
+		variables: Record<string, unknown>,
+		headers: Record<string, string> | undefined,
+	): Promise<T> {
+		return headers
+			? client.request<T>(document, variables, headers)
+			: client.request<T>(document, variables);
+	}
 
 	/**
 	 * Cleanup method to properly dispose of resources
@@ -538,7 +613,10 @@ export class EVaultClient {
 		this.lastHealthCheck.clear();
 	}
 
-	async storeMetaEnvelope(envelope: MetaEnvelope): Promise<string> {
+	async storeMetaEnvelope(
+		envelope: MetaEnvelope,
+		acting?: ActingFor,
+	): Promise<string> {
 		return this.withRetry(async () => {
 			if (this.isDisposed) {
 				throw new Error("EVaultClient has been disposed");
@@ -549,15 +627,21 @@ export class EVaultClient {
 					`Failed to establish client connection: ${error instanceof Error ? error.message : String(error)}`,
 				);
 			});
+			const headers = await this.actingHeaders(acting);
 
 			const response = await this.withTimeout(envelope.w3id, () =>
-				client.request<StoreMetaEnvelopeResponse>(STORE_META_ENVELOPE, {
-					input: {
-						ontology: envelope.schemaId,
-						payload: envelope.data,
-						acl: ["*"],
+				this.send<StoreMetaEnvelopeResponse>(
+					client,
+					STORE_META_ENVELOPE,
+					{
+						input: {
+							ontology: envelope.schemaId,
+							payload: envelope.data,
+							acl: ["*"],
+						},
 					},
-				}),
+					headers,
+				),
 			).catch((error) => {
 				throw new Error(
 					`Failed to store meta envelope: ${error instanceof Error ? error.message : String(error)}`,
@@ -571,12 +655,19 @@ export class EVaultClient {
 		});
 	}
 
-	async storeReference(referenceId: string, w3id: string): Promise<void> {
+	async storeReference(
+		referenceId: string,
+		w3id: string,
+		acting?: ActingFor,
+	): Promise<void> {
 		return this.withRetry(async () => {
 			const client = await this.ensureClient(w3id);
+			const headers = await this.actingHeaders(acting);
 
-			const response = await client
-				.request<StoreMetaEnvelopeResponse>(STORE_META_ENVELOPE, {
+			const response = await this.send<StoreMetaEnvelopeResponse>(
+				client,
+				STORE_META_ENVELOPE,
+				{
 					input: {
 						ontology: "reference",
 						payload: {
@@ -584,8 +675,9 @@ export class EVaultClient {
 						},
 						acl: ["*"],
 					},
-				})
-				.catch(() => null);
+				},
+				headers,
+			).catch(() => null);
 
 			if (!response) {
 				if (!process.env.CI && !process.env.VITEST) {
@@ -685,10 +777,12 @@ export class EVaultClient {
 	async updateMetaEnvelopeById(
 		id: string,
 		envelope: MetaEnvelope,
+		acting?: ActingFor,
 	): Promise<void> {
 		return this.withRetry(async () => {
 			const client = await this.ensureClient(envelope.w3id).catch(() => null);
 			if (!client) throw new Error("Failed to establish client connection");
+			const headers = await this.actingHeaders(acting);
 
 			try {
 				const variables = {
@@ -700,9 +794,11 @@ export class EVaultClient {
 					},
 				};
 
-				const response = await client.request<StoreMetaEnvelopeResponse>(
+				const response = await this.send<StoreMetaEnvelopeResponse>(
+					client,
 					UPDATE_META_ENVELOPE,
 					variables,
+					headers,
 				);
 			} catch (error) {
 				if (!process.env.CI && !process.env.VITEST) {
