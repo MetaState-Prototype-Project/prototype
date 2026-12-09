@@ -1,0 +1,104 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "schemaId": "7867abbd-420e-4dd9-bad6-8ad894c50b94",
+    "title": "Workgroup",
+    "domain": "community",
+    "description": "A working group inside an organisation: a set of its members who work on something together, each with any number of labels for what they do there. Lives in the organisation's own eVault, one record per workgroup. Workgroups are informal and may overlap (a member may be in any number of them) and they grant no authority: an organisation's formal structure is OrganizationalUnit, and signing authority is Role and Delegation. A workgroup that no longer exists is deleted. How a workgroup is shown (colours, order) is each platform's own setting and is not part of this record. Fields are left out when unknown; none is ever null. Two workgroups with the same name are both valid. Two workgroups with the same name, the same members, the same roles or the same chat are all valid, even two completely identical records (the record has no id of its own: its identity is its MetaEnvelope id). A Chat in another vault is valid; who may read it is the ACLs' business.",
+    "type": "object",
+    "properties": {
+        "organizationEName": {
+            "type": "string",
+            "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "description": "eName of the organisation the workgroup belongs to: '@' and a lower-case UUID. It must be the eName of the vault the record is stored in; another eName, even an existing one, makes the record invalid."
+        },
+        "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The workgroup's name, e.g. 'Garden', 'Finance', 'Events'. One line (no line feed, carriage return, vertical tab, form feed, U+0085, U+2028 or U+2029 anywhere in it), no space at either end ('space' = any character with the Unicode White_Space property, U+0085 and the no-break spaces included; U+180E, U+FEFF and the zero-width characters U+200B-U+200D, U+2060 are not spaces). A text with no visible character, made only of spaces and zero-width characters, makes the record invalid; a zero-width character at an end or inside next to visible text is fine. Example: 'Garden' is valid; ' Garden' and 'Garden ' are invalid. A tab or space inside the text is fine ('Tab\\tName' and 'Town hall' are valid).",
+            "pattern": "^(?![\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\u200B-\\u200D\\u2060\\uFEFF]*$)[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000](?:[^\\r\\n\\u000B\\u000C\\u0085\\u2028\\u2029]*[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000])?$"
+        },
+        "description": {
+            "type": "string",
+            "description": "What the workgroup does, in the community's own words. May span several lines; no space or line break at either end; an empty or whitespace-only description makes the record invalid (leave the field out).",
+            "pattern": "^(?![\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\u200B-\\u200D\\u2060\\uFEFF]*$)[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000](?:[\\s\\S]*[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000])?$"
+        },
+        "roles": {
+            "type": "array",
+            "description": "The labels members can carry in this workgroup ('Coordinator', 'Treasurer', 'Volunteer'). Labels only: they grant no authority, unlike the Role ontology. May be empty. Two labels with the same `id`, or with the same `name`, make the record invalid. Names are compared as exact text (case-sensitive): 'Coordinator' and 'coordinator' are two different labels and both valid together. A label that no member carries is still valid. Ids are compared as exact text: 'R1' and 'R\\u200b1' (with a zero-width character) are two different ids.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Identifier of the label, unique within this workgroup; members[].roleIds refer to it. Any one-line text (case-sensitive: 'R1' is not 'r1'), no space at either end; a duplicate id in the same workgroup makes the record invalid. 'One line' and 'space' as for name.",
+                        "pattern": "^(?![\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\u200B-\\u200D\\u2060\\uFEFF]*$)[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000](?:[^\\r\\n\\u000B\\u000C\\u0085\\u2028\\u2029]*[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000])?$"
+                    },
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "The label as shown to people, unique within this workgroup. One line (no line feed, carriage return, vertical tab, form feed, U+0085, U+2028 or U+2029 anywhere in it), no space at either end ('space' = any character with the Unicode White_Space property, U+0085 and the no-break spaces included; U+180E, U+FEFF and the zero-width characters U+200B-U+200D, U+2060 are not spaces). A text with no visible character, made only of spaces and zero-width characters, makes the record invalid; a zero-width character at an end or inside next to visible text is fine. Example: 'Garden' is valid; ' Garden' and 'Garden ' are invalid.",
+                        "pattern": "^(?![\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\u200B-\\u200D\\u2060\\uFEFF]*$)[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000](?:[^\\r\\n\\u000B\\u000C\\u0085\\u2028\\u2029]*[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000])?$"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name"
+                ],
+                "additionalProperties": false
+            }
+        },
+        "members": {
+            "type": "array",
+            "description": "The workgroup's members, each by eName. May be empty. Each must be a person with a Membership of the organisation that has no endedAt: a listed eName that is not a person, or has no open Membership (none, or an ended one), makes the record invalid (the writer's duty; a reader that can check may reject it). The same eName twice makes the record invalid. A member may be in any number of workgroups.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "eName": {
+                        "type": "string",
+                        "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "description": "eName of the member: '@' and a lower-case UUID."
+                    },
+                    "roleIds": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Ids of the labels (from this workgroup's roles) the member carries; empty for none (the record is still valid). An id that is not in roles, or the same id twice, makes the record invalid. Removing or renaming a label in `roles` while a member still carries its old id makes the record invalid.",
+                        "uniqueItems": true
+                    }
+                },
+                "required": [
+                    "eName",
+                    "roleIds"
+                ],
+                "additionalProperties": false
+            },
+            "uniqueItems": true
+        },
+        "chat": {
+            "type": "string",
+            "pattern": "^w3ds://(@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
+            "description": "Envelope URI w3ds://@<eName>/<id> (lower-case UUIDs) of the workgroup's Chat record (ontology Chat), in any vault. A URI to a record that is not a Chat (a Message), to a record that does not exist, or that is not an envelope URI makes the record invalid. Left out while the workgroup has no chat. Two workgroups naming the same Chat are both valid; whether the Chat's participants match the members is not checked."
+        },
+        "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the workgroup was created. RFC 3339 date-time: a real calendar date and time, 'T' and 'Z' in either case, 'Z' or a numeric offset (hours 00-23, minutes 00-59); a date alone, a time without zone, a space instead of 'T', an epoch number, hour 24, year 0000 or a leap second 23:59:60 makes the record invalid. Fractional seconds are allowed. Later than updatedAt (compared as instants), or more than 5 minutes after the moment the record is stored (the clock of the eVault that stores it), makes the record invalid. Offsets count: 2026-12-01T10:00:00+01:00 is earlier than 2026-12-01T10:00:00Z. The same instant written with another offset is equal, not earlier or later (equal createdAt and updatedAt are valid); exactly 5 minutes after the moment of storage is still valid."
+        },
+        "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this version of the record was written. RFC 3339 date-time: a real calendar date and time, 'T' and 'Z' in either case, 'Z' or a numeric offset (hours 00-23, minutes 00-59); a date alone, a time without zone, a space instead of 'T', an epoch number, hour 24, year 0000 or a leap second 23:59:60 makes the record invalid. Fractional seconds are allowed. Earlier than createdAt, or more than 5 minutes after the moment the record is stored, makes the record invalid. Offsets count: 2026-12-01T10:00:00+01:00 is earlier than 2026-12-01T10:00:00Z. The same instant written with another offset is equal, not earlier or later (equal createdAt and updatedAt are valid); exactly 5 minutes after the moment of storage is still valid."
+        }
+    },
+    "required": [
+        "organizationEName",
+        "name",
+        "roles",
+        "members",
+        "createdAt",
+        "updatedAt"
+    ],
+    "additionalProperties": false
+}
