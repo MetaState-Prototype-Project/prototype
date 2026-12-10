@@ -1,0 +1,141 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "schemaId": "530f5369-265f-4472-8f12-4193bc40ed72",
+    "title": "Place",
+    "domain": "community",
+    "description": "A place in the world that records point to: an organisation's registered seat, a meeting venue, a clubhouse, a field. One record per place, kept in the vault of whoever keeps track of it, usually the organisation's own vault. Other records link to it by envelope URI (`w3ds://@<eName>/<id>`) and do not copy its address, so a correction reaches every record that uses the place. The address is required; the map point is optional, so a place can always be written, and a reader shows a place without `geo` by its address. Who can read a Place is who can read its vault: a place that is someone's home should carry only the parts of the address its readers need (for example only `addressLocality`) and no `geo`. Fields are left out when unknown; none is ever null. Several versions of one place are several records with the same `id`, in the order they were stored: every later version must keep `createdAt` unchanged (the same text, character for character: the same instant written with another offset counts as changed and makes the record invalid) and must not have an earlier `updatedAt` than the version stored immediately before it (an equal `updatedAt` is allowed); otherwise the later record is invalid. A later version may change, add or drop any other field. Records with different ids are different places, even with the same name, address or coordinates: that is valid.",
+    "type": "object",
+    "properties": {
+        "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "description": "Identifier of the place: the MetaEnvelope id this record is stored under, as a lower-case UUID. An upper-case UUID, a UUID with '@' or any other text makes the record invalid. A UUID is any 8-4-4-4-12 lower-case hex group (the version digit is not checked, so the all-zero UUID passes). That the value equals the envelope id is the writer's duty; a record cannot show it, so a record with another lower-case UUID is still valid."
+        },
+        "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What people call the place ('Clubhouse', 'Town hall, room 2'). Left out when the address says it all. One line, no space or line break at either end; an empty or whitespace-only name makes the record invalid (leave the field out). Example: 'Clubhouse' is valid; ' Clubhouse' and 'Clubhouse ' are invalid. 'Space' means any character with the Unicode White_Space property (U+0085 and the no-break spaces included; U+180E, U+FEFF and the zero-width characters U+200B-U+200D, U+2060 are not spaces); spaces and tabs inside the text are fine ('Town hall'). A text with no visible character, made only of spaces and zero-width characters, makes the record invalid; a zero-width character at an end or inside, next to visible text, is fine. 'One line' means none of line feed, carriage return, vertical tab, form feed, U+0085, U+2028 or U+2029 appears anywhere in it.",
+            "pattern": "^(?![\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\u200B-\\u200D\\u2060\\uFEFF]*$)[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000](?:[^\\r\\n\\u000B\\u000C\\u0085\\u2028\\u2029]*[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000])?$"
+        },
+        "description": {
+            "type": "string",
+            "description": "How to find or use the place ('Entrance at the back, second floor'). May span several lines; no space or line break at either end; an empty or whitespace-only description makes the record invalid (leave the field out).",
+            "pattern": "^(?![\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\u200B-\\u200D\\u2060\\uFEFF]*$)[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000](?:[\\s\\S]*[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000])?$"
+        },
+        "address": {
+            "type": "object",
+            "description": "The postal address, one field per part. The names follow schema.org PostalAddress where it has one; the street line is split so that a house number and its addition can be matched exactly (for example for a postcode lookup). Every part is one line with no space or line break at either end; an empty or whitespace-only part makes the record invalid. A houseNumberAddition without a houseNumber, or a houseNumber without a streetName, makes the record invalid. The parts are not checked against each other or against a country's formats: a streetName that contains the number ('Damrak 163'), or a houseNumber '163C' next to an addition 'C', is still valid. An address with only some parts (only a country, only a region, only a locality) is valid. Example: streetName 'Damrak' is valid; ' Damrak' and 'Damrak ' are invalid. 'Space' means any character with the Unicode White_Space property (U+0085 and the no-break spaces included; U+180E, U+FEFF and the zero-width characters U+200B-U+200D, U+2060 are not spaces); spaces and tabs inside the text are fine ('Town hall'). A text with no visible character, made only of spaces and zero-width characters, makes the record invalid; a zero-width character at an end or inside, next to visible text, is fine. 'One line' means none of line feed, carriage return, vertical tab, form feed, U+0085, U+2028 or U+2029 appears anywhere in it.",
+            "properties": {
+                "streetName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Name of the street, without the house number ('Damrak')",
+                    "pattern": "^(?![\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\u200B-\\u200D\\u2060\\uFEFF]*$)[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000](?:[^\\r\\n\\u000B\\u000C\\u0085\\u2028\\u2029]*[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000])?$"
+                },
+                "houseNumber": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "House number as written, kept as text ('163', '163-165', '12bis')",
+                    "pattern": "^(?![\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\u200B-\\u200D\\u2060\\uFEFF]*$)[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000](?:[^\\r\\n\\u000B\\u000C\\u0085\\u2028\\u2029]*[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000])?$"
+                },
+                "houseNumberAddition": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Addition to the house number, kept apart from it ('C' in 163C)",
+                    "pattern": "^(?![\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\u200B-\\u200D\\u2060\\uFEFF]*$)[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000](?:[^\\r\\n\\u000B\\u000C\\u0085\\u2028\\u2029]*[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000])?$"
+                },
+                "postalCode": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Postal code as written in that country; not checked against the country's format, any one-line text is valid",
+                    "pattern": "^(?![\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\u200B-\\u200D\\u2060\\uFEFF]*$)[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000](?:[^\\r\\n\\u000B\\u000C\\u0085\\u2028\\u2029]*[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000])?$"
+                },
+                "addressLocality": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "City, town or village",
+                    "pattern": "^(?![\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\u200B-\\u200D\\u2060\\uFEFF]*$)[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000](?:[^\\r\\n\\u000B\\u000C\\u0085\\u2028\\u2029]*[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000])?$"
+                },
+                "addressRegion": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Province, state or region",
+                    "pattern": "^(?![\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\u200B-\\u200D\\u2060\\uFEFF]*$)[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000](?:[^\\r\\n\\u000B\\u000C\\u0085\\u2028\\u2029]*[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000])?$"
+                },
+                "addressCountry": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{2}$",
+                    "description": "ISO 3166-1 alpha-2 country code, upper case ('NL'). Only officially assigned codes are valid: 'XK' (Kosovo, used in real addresses though not assigned by ISO) is also valid. Any other two upper-case letters (for example 'ZZ', 'XX', 'UK', 'EU', or retired 'AN', 'SU') make the record invalid."
+                }
+            },
+            "minProperties": 1,
+            "additionalProperties": false,
+            "dependencies": {
+                "houseNumberAddition": [
+                    "houseNumber"
+                ],
+                "houseNumber": [
+                    "streetName"
+                ]
+            }
+        },
+        "geo": {
+            "type": "object",
+            "description": "Where the place is on the map: a GeoJSON Point (RFC 7946, WGS 84), plus how the point was decided. Longitude 0, latitude 0 is a valid point (a real place), not 'unknown'. An altitude as a third number makes the record invalid. `source` has no further consequence: 'manual' and 'geocoded' are valid with any address, with any combination of address parts, and with any coordinates. The point is not checked against the address (a geocoded point far from its address is still valid); a reader that wants to compare them decides for itself. A record with `geo` but no `address` is invalid, because `address` is always required.",
+            "properties": {
+                "type": {
+                    "const": "Point"
+                },
+                "coordinates": {
+                    "type": "array",
+                    "description": "[longitude, latitude], in that order, as GeoJSON requires",
+                    "items": [
+                        {
+                            "type": "number",
+                            "minimum": -180,
+                            "maximum": 180
+                        },
+                        {
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
+                        }
+                    ],
+                    "minItems": 2,
+                    "additionalItems": false
+                },
+                "source": {
+                    "type": "string",
+                    "enum": [
+                        "manual",
+                        "geocoded"
+                    ],
+                    "description": "'manual': a person placed the point. 'geocoded': derived from the address, so only an estimate."
+                }
+            },
+            "required": [
+                "type",
+                "coordinates",
+                "source"
+            ],
+            "additionalProperties": false
+        },
+        "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the place was first recorded. RFC 3339 date-time: a real calendar date and time, 'T', and 'Z' or a numeric offset; a date alone, a space instead of the 'T', a time without zone, or an epoch number makes the record invalid; 'T' and 'Z' may be written in lower case. Year 0000 and the leap second 23:59:60 make the record invalid. Later than updatedAt, or more than 5 minutes after the moment the record is stored, makes the record invalid. The moment of storage is the clock of the eVault that stores the record; a later reader uses that stored time, not its own clock. A timestamp that is not later than that moment (plus 5 minutes) is never invalid for being old, whatever the year. A numeric offset has hours 00-23 and minutes 00-59 ('+01:60' makes the record invalid). createdAt and updatedAt are compared as instants, after applying their offsets: 2026-12-01T10:00:00+01:00 is earlier than 2026-12-01T10:00:00Z. Fractional seconds are allowed; the offset '-00:00' is allowed (it means 'offset unknown' and is read as UTC); hour 24 ('24:00:00') makes the record invalid."
+        },
+        "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this version of the record was written. RFC 3339 date-time: a real calendar date and time, 'T', and 'Z' or a numeric offset; a date alone, a space instead of the 'T', a time without zone, or an epoch number makes the record invalid; 'T' and 'Z' may be written in lower case. Year 0000 and the leap second 23:59:60 make the record invalid. Earlier than createdAt, or more than 5 minutes after the moment the record is stored, makes the record invalid. The moment of storage is the clock of the eVault that stores the record; a later reader uses that stored time, not its own clock. A timestamp that is not later than that moment (plus 5 minutes) is never invalid for being old, whatever the year. A numeric offset has hours 00-23 and minutes 00-59 ('+01:60' makes the record invalid). createdAt and updatedAt are compared as instants, after applying their offsets: 2026-12-01T10:00:00+01:00 is earlier than 2026-12-01T10:00:00Z. Fractional seconds are allowed; the offset '-00:00' is allowed (it means 'offset unknown' and is read as UTC); hour 24 ('24:00:00') makes the record invalid."
+        }
+    },
+    "required": [
+        "id",
+        "address",
+        "createdAt",
+        "updatedAt"
+    ],
+    "additionalProperties": false
+}
