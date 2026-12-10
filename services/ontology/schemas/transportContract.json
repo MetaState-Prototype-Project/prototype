@@ -4,190 +4,141 @@
   "title": "TransportContract",
   "domain": "mobility",
   "type": "object",
-  "description": "FMaaS/W3DS agreement recording accepted offered terms; external W3DS signing envelopes provide signatures. This is not an official DCSA TransportContract object. Uses W3DS envelope URIs to link independently stored records. SigningEnvelope may separately be used if a PDF signature workflow is required; this schema does not imply automatic legal signature.",
+  "description": "Agreement between a buyer and a seller of logistics services, usually the shipper and the carrier, to carry out an accepted TransportOffer. Signed by both parties through SigningEnvelope. It can be changed only when both parties agree: each change increases revisionNumber and is signed again by both.",
   "properties": {
     "id": {
       "type": "string",
-      "description": "Application-level agreement ID"
-    },
-    "issuerEName": {
-      "type": "string",
-      "description": "Party creating agreement record",
-      "pattern": "^@[^\\s]+$"
+      "description": "Id of this record (MetaEnvelope id, UUID).",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
     },
     "label": {
-      "type": "string"
-    },
-    "customerEName": {
       "type": "string",
-      "description": "Customer identity",
+      "description": "Human-readable label, e.g. \"SC-385\"."
+    },
+    "logisticServicesBuyer": {
+      "type": "string",
+      "description": "eName of the party that buys the transport service, usually the shipper.",
       "pattern": "^@[^\\s]+$"
     },
-    "carrierEName": {
+    "logisticServicesSeller": {
       "type": "string",
-      "description": "Carrier identity",
+      "description": "eName of the party that sells the transport service, usually the carrier.",
       "pattern": "^@[^\\s]+$"
-    },
-    "shipmentRequest": {
-      "type": "string",
-      "pattern": "^w3ds://envelope\\?id=@[^\\s/]+/[^\\s]+$",
-      "description": "W3DS canonical envelope URI for shipmentRequest"
     },
     "acceptedOffer": {
       "type": "string",
-      "pattern": "^w3ds://envelope\\?id=@[^\\s/]+/[^\\s]+$",
-      "description": "W3DS canonical envelope URI for acceptedOffer"
+      "description": "Envelope URI of the accepted TransportOffer.",
+      "pattern": "^w3ds://@[^/\\s]+/[^/\\s]+$"
     },
-    "price": {
-      "$ref": "#/definitions/monetaryAmount",
-      "description": "Total payable amount if determinable"
+    "currency": {
+      "type": "string",
+      "description": "ISO 4217 currency code of every amount in the contract, e.g. \"EUR\".",
+      "pattern": "^[A-Z]{3}$"
     },
     "lineItems": {
       "type": "array",
+      "description": "The agreed price terms. The amount due is the sum of the charges minus the allowances.",
+      "minItems": 1,
       "items": {
-        "$ref": "#/definitions/transportCharge"
-      },
-      "description": "Agreed binding rate or unit charges",
-      "minItems": 1
+        "$ref": "#/definitions/lineItem"
+      }
     },
-    "serviceScope": {
-      "type": "string",
-      "enum": [
-        "door_to_door",
-        "door_to_port",
-        "port_to_door",
-        "port_to_port",
-        "other"
-      ]
+    "plannedPickUp": {
+      "$ref": "#/definitions/period"
     },
-    "deliveryWindow": {
-      "$ref": "#/definitions/deliveryWindow"
+    "plannedDropOff": {
+      "$ref": "#/definitions/period"
     },
-    "terms": {
-      "type": "string",
-      "description": "Agreed additional conditions"
-    },
-    "effectiveAt": {
-      "type": "string",
-      "description": "Effective date",
-      "format": "date-time"
+    "revisionNumber": {
+      "type": "integer",
+      "description": "Revision of the contract: 1 at first, one higher after each change.",
+      "minimum": 1
     },
     "metadata": {
       "type": "object",
-      "description": "Optional application-specific extensions; must not redefine standardized fields.",
+      "description": "Any extra data a platform needs that the fields above do not cover.",
       "additionalProperties": true
     },
     "createdAt": {
       "type": "string",
-      "description": "Creation timestamp",
+      "description": "When the contract was first made.",
       "format": "date-time"
     },
     "updatedAt": {
       "type": "string",
-      "description": "Update timestamp",
+      "description": "When the latest agreed change was made.",
       "format": "date-time"
     }
   },
   "required": [
     "id",
-    "issuerEName",
-    "customerEName",
-    "carrierEName",
-    "shipmentRequest",
+    "logisticServicesBuyer",
+    "logisticServicesSeller",
     "acceptedOffer",
+    "currency",
     "lineItems",
-    "serviceScope",
+    "revisionNumber",
     "createdAt"
   ],
   "additionalProperties": false,
   "definitions": {
-    "monetaryAmount": {
+    "lineItem": {
       "type": "object",
-      "description": "Non-negative monetary amount in ISO 4217 currency; shared FMaaS structure.",
+      "description": "One price term: a charge, which is added, or an allowance such as a discount, which is subtracted. Amounts are never negative; `kind` says which way they count.",
       "properties": {
-        "value": {
-          "type": "number",
-          "minimum": 0
-        },
-        "currency": {
+        "kind": {
           "type": "string",
-          "description": "ISO 4217 currency",
-          "pattern": "^[A-Z]{3}$"
-        }
-      },
-      "required": [
-        "value",
-        "currency"
-      ],
-      "additionalProperties": false
-    },
-    "transportCharge": {
-      "type": "object",
-      "description": "Proposed or agreed transport charge and calculation basis. Rate basis is FMaaS-specific, not a DCSA enum.",
-      "properties": {
+          "description": "Whether the line is added (charge) or subtracted (allowance).",
+          "enum": [
+            "charge",
+            "allowance"
+          ]
+        },
         "description": {
           "type": "string",
-          "minLength": 1
+          "description": "What the line is for, e.g. \"Barge Rotterdam to Enschede\" or \"Volume discount\"."
         },
-        "rate": {
-          "$ref": "#/definitions/monetaryAmount"
+        "unitPrice": {
+          "type": "number",
+          "description": "Price for one unit, in the currency of the record.",
+          "minimum": 0
         },
-        "rateBasis": {
+        "unit": {
           "type": "string",
-          "enum": [
-            "per_shipment",
-            "per_container",
-            "per_hour",
-            "per_kilometer",
-            "per_mile",
-            "per_milestone",
-            "per_unit"
-          ]
+          "description": "UCUM code of what the price is per, e.g. \"h\" (hour), \"km\", \"t\" (tonne), or \"1\" (once: per shipment, container or milestone).",
+          "minLength": 1
         },
         "quantity": {
           "type": "number",
-          "exclusiveMinimum": 0
-        },
-        "metadata": {
-          "type": "object",
-          "description": "Optional application-specific extensions; must not redefine standardized fields.",
-          "additionalProperties": true
+          "description": "Number of units agreed. Leave out when it is measured during transport, e.g. hours or kilometres actually used.",
+          "minimum": 0
         }
       },
       "required": [
+        "kind",
         "description",
-        "rate",
-        "rateBasis"
+        "unitPrice",
+        "unit"
       ],
       "additionalProperties": false
     },
-    "deliveryWindow": {
+    "period": {
       "type": "object",
-      "description": "Shipper-requested or contractually agreed transit-day constraints from pickup, not a predicted ETA.",
       "properties": {
-        "preferredDeliveryDays": {
-          "type": "integer",
-          "minimum": 1
+        "begin": {
+          "type": "string",
+          "description": "Not before this time.",
+          "format": "date-time"
         },
-        "latestDeliveryDays": {
-          "type": "integer",
-          "minimum": 1
+        "end": {
+          "type": "string",
+          "description": "Not after this time.",
+          "format": "date-time"
         }
       },
-      "required": [],
+      "minProperties": 1,
       "additionalProperties": false,
-      "anyOf": [
-        {
-          "required": [
-            "preferredDeliveryDays"
-          ]
-        },
-        {
-          "required": [
-            "latestDeliveryDays"
-          ]
-        }
-      ]
+      "description": "Agreed time window (plannedPickUp: when the carrier collects; plannedDropOff: when it delivers), as GS1 logisticEventPeriod."
     }
   }
 }

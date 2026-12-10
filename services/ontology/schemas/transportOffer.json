@@ -4,176 +4,176 @@
   "title": "TransportOffer",
   "domain": "mobility",
   "type": "object",
-  "description": "FMaaS/W3DS commercial offer, informed by DCSA Booking/charges terminology; not a DCSA standardized TransportOffer. Uses W3DS envelope URIs to link independently stored records.",
+  "description": "A carrier's offer to transport goods, in answer to a ShipmentRequest (its parent) or open to anyone. Changed only by the seller until it is accepted.",
   "properties": {
     "id": {
       "type": "string",
-      "description": "Application-level offer ID"
-    },
-    "issuerEName": {
-      "type": "string",
-      "description": "Party issuing offer",
-      "pattern": "^@[^\\s]+$"
-    },
-    "carrierEName": {
-      "type": "string",
-      "description": "Carrier responsible for offered service",
-      "pattern": "^@[^\\s]+$"
+      "description": "Id of this record (MetaEnvelope id, UUID).",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
     },
     "label": {
-      "type": "string"
+      "type": "string",
+      "description": "Human-readable label, e.g. \"TO-112\"."
+    },
+    "logisticServicesSeller": {
+      "type": "string",
+      "description": "eName of the party that makes and is bound by the offer, usually the carrier.",
+      "pattern": "^@[^\\s]+$"
     },
     "parent": {
       "type": "string",
-      "pattern": "^w3ds://envelope\\?id=@[^\\s/]+/[^\\s]+$",
-      "description": "W3DS ShipmentRequest envelope this offer responds to"
+      "description": "Envelope URI of the ShipmentRequest this offer answers. Leave out for an offer open to anyone.",
+      "pattern": "^w3ds://@[^/\\s]+/[^/\\s]+$"
     },
-    "price": {
-      "$ref": "#/definitions/monetaryAmount",
-      "description": "Optional offered total if known"
+    "currency": {
+      "type": "string",
+      "description": "ISO 4217 currency code of every amount in the offer, e.g. \"EUR\".",
+      "pattern": "^[A-Z]{3}$"
     },
     "lineItems": {
       "type": "array",
+      "description": "The offered price terms. The amount due is the sum of the charges minus the allowances.",
+      "minItems": 1,
       "items": {
-        "$ref": "#/definitions/transportCharge"
-      },
-      "description": "Offered prices and rate basis",
-      "minItems": 1
+        "$ref": "#/definitions/lineItem"
+      }
     },
-    "serviceScope": {
-      "type": "string",
-      "enum": [
-        "door_to_door",
-        "door_to_port",
-        "port_to_door",
-        "port_to_port",
-        "other"
-      ]
+    "pickUpLocation": {
+      "$ref": "#/definitions/location"
     },
-    "deliveryWindow": {
-      "$ref": "#/definitions/deliveryWindow"
+    "dropOffLocation": {
+      "$ref": "#/definitions/location"
+    },
+    "plannedPickUp": {
+      "$ref": "#/definitions/period"
+    },
+    "plannedDropOff": {
+      "$ref": "#/definitions/period"
     },
     "validThrough": {
       "type": "string",
-      "description": "Offer acceptance deadline",
+      "description": "Until when the offer can be accepted.",
       "format": "date-time"
-    },
-    "terms": {
-      "type": "string",
-      "description": "Summary or externally managed terms reference"
     },
     "metadata": {
       "type": "object",
-      "description": "Optional application-specific extensions; must not redefine standardized fields.",
+      "description": "Any extra data a platform needs that the fields above do not cover.",
       "additionalProperties": true
     },
     "createdAt": {
       "type": "string",
-      "description": "Creation timestamp",
+      "description": "When the offer was made.",
       "format": "date-time"
     },
     "updatedAt": {
       "type": "string",
-      "description": "Update timestamp",
+      "description": "When the offer was last changed.",
       "format": "date-time"
     }
   },
   "required": [
     "id",
-    "issuerEName",
-    "carrierEName",
+    "logisticServicesSeller",
+    "currency",
     "lineItems",
     "createdAt"
   ],
   "additionalProperties": false,
   "definitions": {
-    "monetaryAmount": {
+    "lineItem": {
       "type": "object",
-      "description": "Non-negative monetary amount in ISO 4217 currency; shared FMaaS structure.",
+      "description": "One price term: a charge, which is added, or an allowance such as a discount, which is subtracted. Amounts are never negative; `kind` says which way they count.",
       "properties": {
-        "value": {
-          "type": "number",
-          "minimum": 0
-        },
-        "currency": {
+        "kind": {
           "type": "string",
-          "description": "ISO 4217 currency",
-          "pattern": "^[A-Z]{3}$"
-        }
-      },
-      "required": [
-        "value",
-        "currency"
-      ],
-      "additionalProperties": false
-    },
-    "transportCharge": {
-      "type": "object",
-      "description": "Proposed or agreed transport charge and calculation basis. Rate basis is FMaaS-specific, not a DCSA enum.",
-      "properties": {
+          "description": "Whether the line is added (charge) or subtracted (allowance).",
+          "enum": [
+            "charge",
+            "allowance"
+          ]
+        },
         "description": {
           "type": "string",
-          "minLength": 1
+          "description": "What the line is for, e.g. \"Barge Rotterdam to Enschede\" or \"Volume discount\"."
         },
-        "rate": {
-          "$ref": "#/definitions/monetaryAmount"
+        "unitPrice": {
+          "type": "number",
+          "description": "Price for one unit, in the currency of the record.",
+          "minimum": 0
         },
-        "rateBasis": {
+        "unit": {
           "type": "string",
-          "enum": [
-            "per_shipment",
-            "per_container",
-            "per_hour",
-            "per_kilometer",
-            "per_mile",
-            "per_milestone",
-            "per_unit"
-          ]
+          "description": "UCUM code of what the price is per, e.g. \"h\" (hour), \"km\", \"t\" (tonne), or \"1\" (once: per shipment, container or milestone).",
+          "minLength": 1
         },
         "quantity": {
           "type": "number",
-          "exclusiveMinimum": 0
-        },
-        "metadata": {
-          "type": "object",
-          "description": "Optional application-specific extensions; must not redefine standardized fields.",
-          "additionalProperties": true
+          "description": "Number of units agreed. Leave out when it is measured during transport, e.g. hours or kilometres actually used.",
+          "minimum": 0
         }
       },
       "required": [
+        "kind",
         "description",
-        "rate",
-        "rateBasis"
+        "unitPrice",
+        "unit"
       ],
       "additionalProperties": false
     },
-    "deliveryWindow": {
+    "location": {
       "type": "object",
-      "description": "Shipper-requested or contractually agreed transit-day constraints from pickup, not a predicted ETA.",
       "properties": {
-        "preferredDeliveryDays": {
-          "type": "integer",
-          "minimum": 1
+        "gln": {
+          "type": "string",
+          "description": "GS1 Global Location Number of the place (13 digits).",
+          "pattern": "^[0-9]{13}$"
         },
-        "latestDeliveryDays": {
-          "type": "integer",
-          "minimum": 1
+        "address": {
+          "type": "object",
+          "description": "Postal address of the place.",
+          "properties": {
+            "streetAddress": {
+              "type": "string",
+              "description": "Street and house number."
+            },
+            "postalCode": {
+              "type": "string",
+              "description": "Postal code."
+            },
+            "addressLocality": {
+              "type": "string",
+              "description": "City or town."
+            },
+            "addressCountry": {
+              "type": "string",
+              "description": "ISO 3166-1 alpha-2 country code, e.g. \"NL\".",
+              "pattern": "^[A-Z]{2}$"
+            }
+          },
+          "additionalProperties": false
         }
       },
-      "required": [],
+      "minProperties": 1,
       "additionalProperties": false,
-      "anyOf": [
-        {
-          "required": [
-            "preferredDeliveryDays"
-          ]
+      "description": "Where the carrier collects (pickUpLocation) or delivers (dropOffLocation) the goods: a door, terminal or hub. Identified by its GS1 GLN or, without one, by its address."
+    },
+    "period": {
+      "type": "object",
+      "properties": {
+        "begin": {
+          "type": "string",
+          "description": "Not before this time.",
+          "format": "date-time"
         },
-        {
-          "required": [
-            "latestDeliveryDays"
-          ]
+        "end": {
+          "type": "string",
+          "description": "Not after this time.",
+          "format": "date-time"
         }
-      ]
+      },
+      "minProperties": 1,
+      "additionalProperties": false,
+      "description": "Offered time window (plannedPickUp: when the carrier collects; plannedDropOff: when it delivers), as GS1 logisticEventPeriod."
     }
   }
 }

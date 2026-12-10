@@ -1,0 +1,110 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "2e18c8f8-3cb9-4e2a-a706-bf3e9fd2ffe5",
+  "title": "LogisticUnitContents",
+  "domain": "mobility",
+  "type": "object",
+  "description": "The trade items inside one LogisticUnit, with quantity and declared value per line. In GS1 terms, a trade item is a product or service that supply chain partners can price, order or invoice, identified by a GTIN; items without a GTIN use the owner's SKU. Changed only by the owner of the logistic unit.",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Id of this record (MetaEnvelope id, UUID).",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "logisticUnit": {
+      "type": "string",
+      "description": "Envelope URI of the LogisticUnit these are the contents of.",
+      "pattern": "^w3ds://@[^/\\s]+/[^/\\s]+$"
+    },
+    "items": {
+      "type": "array",
+      "description": "The trade items, one line per GTIN or SKU.",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/item"
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Any extra data a platform needs that the fields above do not cover.",
+      "additionalProperties": true
+    },
+    "createdAt": {
+      "type": "string",
+      "description": "When the record was created.",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "description": "When the record was last updated.",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "id",
+    "logisticUnit",
+    "items",
+    "createdAt"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "item": {
+      "type": "object",
+      "description": "One line of the contents. Needs a GTIN, a SKU, or both.",
+      "properties": {
+        "gtin": {
+          "type": "string",
+          "description": "GS1 Global Trade Item Number of the trade item, written as 14 digits.",
+          "pattern": "^[0-9]{14}$"
+        },
+        "sku": {
+          "type": "string",
+          "description": "Stock keeping unit of the item in the owner's catalogue.",
+          "minLength": 1
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Number of units of the item.",
+          "minimum": 1
+        },
+        "declaredValue": {
+          "type": "object",
+          "description": "Declared value of the line, all units together.",
+          "properties": {
+            "value": {
+              "type": "number",
+              "description": "The amount, in `currency`.",
+              "minimum": 0
+            },
+            "currency": {
+              "type": "string",
+              "description": "ISO 4217 currency code, e.g. \"EUR\".",
+              "pattern": "^[A-Z]{3}$"
+            }
+          },
+          "required": [
+            "value",
+            "currency"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "quantity"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "gtin"
+          ]
+        },
+        {
+          "required": [
+            "sku"
+          ]
+        }
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,182 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "660d6086-f9bd-4f9a-a07c-a3f5c220abf7",
+  "title": "LogisticUnit",
+  "domain": "mobility",
+  "type": "object",
+  "description": "A package of any kind handed over for transport, from a parcel or a food delivery to a pallet or an intermodal container (a container that moves between ship, barge, train and truck without the goods inside being handled). GS1 calls this a logistic unit: goods of any make-up, put together for transport or storage and tracked as one unit along the supply chain. Identified by its SSCC when it carries a GS1 logistic label. Changed only by the owner.",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Id of this record (MetaEnvelope id, UUID).",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "sscc": {
+      "type": "string",
+      "description": "GS1 Serial Shipping Container Code of the logistic unit (18 digits).",
+      "pattern": "^[0-9]{18}$"
+    },
+    "gsin": {
+      "type": "string",
+      "description": "GS1 Global Shipment Identification Number (17 digits) of the shipment the logistic unit belongs to, as printed on its GS1 logistic label.",
+      "pattern": "^[0-9]{17}$"
+    },
+    "owner": {
+      "type": "string",
+      "description": "eName of the owner of the logistic unit, usually the shipper.",
+      "pattern": "^@[^\\s]+$"
+    },
+    "label": {
+      "type": "string",
+      "description": "Human-readable label, e.g. \"P-001\"."
+    },
+    "grossWeight": {
+      "type": "object",
+      "description": "Weight of the logistic unit including packaging.",
+      "properties": {
+        "value": {
+          "type": "number",
+          "description": "The weight, in `unit`.",
+          "minimum": 0
+        },
+        "unit": {
+          "type": "string",
+          "description": "UCUM code of the weight unit: g, kg, t (tonne), [lb_av] (pound) or [oz_av] (ounce).",
+          "enum": [
+            "g",
+            "kg",
+            "t",
+            "[lb_av]",
+            "[oz_av]"
+          ]
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "additionalProperties": false
+    },
+    "dimensions": {
+      "type": "object",
+      "description": "Outer dimensions of the logistic unit, measured as in the GS1 Package Measurement Rules. All three are in `unit`.",
+      "properties": {
+        "height": {
+          "type": "number",
+          "description": "Height, from the base to the top.",
+          "exclusiveMinimum": 0
+        },
+        "width": {
+          "type": "number",
+          "description": "Width, from left to right.",
+          "exclusiveMinimum": 0
+        },
+        "depth": {
+          "type": "number",
+          "description": "Depth, from front to back.",
+          "exclusiveMinimum": 0
+        },
+        "unit": {
+          "type": "string",
+          "description": "UCUM code of the length unit: mm, cm, m, [in_i] (inch) or [ft_i] (foot).",
+          "enum": [
+            "mm",
+            "cm",
+            "m",
+            "[in_i]",
+            "[ft_i]"
+          ]
+        }
+      },
+      "required": [
+        "height",
+        "width",
+        "depth",
+        "unit"
+      ],
+      "additionalProperties": false
+    },
+    "origin": {
+      "$ref": "#/definitions/location"
+    },
+    "destination": {
+      "$ref": "#/definitions/location"
+    },
+    "transportModes": {
+      "type": "array",
+      "description": "Modes of transport planned for the logistic unit. More than one for multimodal transport.",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "road",
+          "rail",
+          "sea",
+          "inlandWaterway",
+          "air"
+        ]
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Any extra data a platform needs that the fields above do not cover.",
+      "additionalProperties": true
+    },
+    "createdAt": {
+      "type": "string",
+      "description": "When the record was created.",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "description": "When the record was last updated.",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "id",
+    "owner",
+    "createdAt"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "location": {
+      "type": "object",
+      "properties": {
+        "gln": {
+          "type": "string",
+          "description": "GS1 Global Location Number of the place (13 digits).",
+          "pattern": "^[0-9]{13}$"
+        },
+        "address": {
+          "type": "object",
+          "description": "Postal address of the place.",
+          "properties": {
+            "streetAddress": {
+              "type": "string",
+              "description": "Street and house number."
+            },
+            "postalCode": {
+              "type": "string",
+              "description": "Postal code."
+            },
+            "addressLocality": {
+              "type": "string",
+              "description": "City or town."
+            },
+            "addressCountry": {
+              "type": "string",
+              "description": "ISO 3166-1 alpha-2 country code, e.g. \"NL\".",
+              "pattern": "^[A-Z]{2}$"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "minProperties": 1,
+      "additionalProperties": false,
+      "description": "Where the logistic unit starts from (origin) or finally goes to (destination). Identified by its GS1 GLN or, without one, by its address."
+    }
+  }
+}

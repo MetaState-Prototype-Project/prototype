@@ -4,206 +4,140 @@
   "title": "ShipmentRequest",
   "domain": "mobility",
   "type": "object",
-  "description": "Shipper transport service request, informed by DCSA Booking; references W3DS package records. Earlier revisions remain immutable; this is a W3DS convention, not DCSA Booking amendment behavior. Uses W3DS envelope URIs to link independently stored records.",
+  "description": "A shipper's request to transport one or more LogisticUnits, based on the GS1 Transport Instruction. Changed only by the shipper; each change increases revisionNumber.",
   "properties": {
     "id": {
       "type": "string",
-      "description": "Application-level request ID"
+      "description": "Id of this record (MetaEnvelope id, UUID).",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
     },
-    "senderEName": {
+    "gsin": {
       "type": "string",
-      "description": "Party requesting shipment",
-      "pattern": "^@[^\\s]+$"
+      "description": "GS1 Global Shipment Identification Number of the shipment (17 digits).",
+      "pattern": "^[0-9]{17}$"
     },
     "label": {
       "type": "string",
-      "description": "Human-readable request label"
+      "description": "Human-readable label, e.g. \"SR-417\"."
     },
-    "packages": {
-      "type": "array",
-      "items": {
-        "type": "string",
-        "pattern": "^w3ds://envelope\\?id=@[^\\s/]+/[^\\s]+$",
-        "description": "W3DS canonical Package envelope URI"
-      },
-      "description": "W3DS references to generic Package envelopes, which may be freight, parcel, food or other physical packages.",
-      "minItems": 1
-    },
-    "origin": {
-      "$ref": "#/definitions/location",
-      "description": "Shipment origin (embedded logistics location)"
-    },
-    "destination": {
-      "$ref": "#/definitions/location",
-      "description": "Shipment destination (embedded logistics location)"
-    },
-    "recipientEName": {
+    "shipper": {
       "type": "string",
-      "description": "Receiver W3DS identity if known",
+      "description": "eName of the shipper, who sends the goods and makes the request.",
       "pattern": "^@[^\\s]+$"
     },
-    "recipientName": {
-      "type": "string"
+    "receiver": {
+      "type": "string",
+      "description": "eName of the receiver of the goods.",
+      "pattern": "^@[^\\s]+$"
     },
-    "shipmentRequirements": {
+    "logisticUnits": {
       "type": "array",
-      "items": {
-        "$ref": "#/definitions/shipmentRequirements"
-      },
-      "description": "Cargo and handling requirements"
-    },
-    "deliveryWindow": {
-      "$ref": "#/definitions/deliveryWindow"
-    },
-    "previousRequest": {
-      "type": "string",
-      "pattern": "^w3ds://envelope\\?id=@[^\\s/]+/[^\\s]+$",
-      "description": "Previous ShipmentRequest envelope if this is a revision (refines earlier request)"
-    },
-    "metadata": {
-      "type": "object",
-      "description": "Optional application-specific extensions; must not redefine standardized fields.",
-      "additionalProperties": true
-    },
-    "createdAt": {
-      "type": "string",
-      "description": "Creation timestamp",
-      "format": "date-time"
-    },
-    "updatedAt": {
-      "type": "string",
-      "description": "Update timestamp",
-      "format": "date-time"
-    },
-    "requestedTransportModes": {
-      "type": "array",
+      "description": "Envelope URIs of the LogisticUnits to transport.",
       "minItems": 1,
       "uniqueItems": true,
       "items": {
         "type": "string",
-        "enum": [
-          "road",
-          "rail",
-          "sea",
-          "air",
-          "inland_waterway",
-          "other"
-        ]
-      },
-      "description": "Optional acceptable or requested transport modes; list multiple modes for a multimodal request. Actual offered service may differ subject to agreement."
+        "pattern": "^w3ds://@[^/\\s]+/[^/\\s]+$"
+      }
+    },
+    "shipFrom": {
+      "$ref": "#/definitions/location"
+    },
+    "shipTo": {
+      "$ref": "#/definitions/location"
+    },
+    "plannedDespatch": {
+      "$ref": "#/definitions/period"
+    },
+    "plannedDelivery": {
+      "$ref": "#/definitions/period"
+    },
+    "revisionNumber": {
+      "type": "integer",
+      "description": "Revision of the request: 1 at first, one higher after each change.",
+      "minimum": 1
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Any extra data a platform needs that the fields above do not cover.",
+      "additionalProperties": true
+    },
+    "createdAt": {
+      "type": "string",
+      "description": "When the request was first made.",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "description": "When the request was last changed.",
+      "format": "date-time"
     }
   },
   "required": [
     "id",
-    "senderEName",
-    "packages",
-    "origin",
-    "destination",
+    "shipper",
+    "logisticUnits",
+    "shipFrom",
+    "shipTo",
+    "revisionNumber",
     "createdAt"
   ],
   "additionalProperties": false,
   "definitions": {
     "location": {
       "type": "object",
-      "description": "Location of receipt, delivery or logistics activity; inspired by DCSA shipment locations, but this simplified structure is not the DCSA Location object.",
       "properties": {
-        "name": {
-          "type": "string"
+        "gln": {
+          "type": "string",
+          "description": "GS1 Global Location Number of the place (13 digits).",
+          "pattern": "^[0-9]{13}$"
         },
         "address": {
-          "type": "string",
-          "description": "Free-text address"
-        },
-        "unLocationCode": {
-          "type": "string",
-          "description": "UN/LOCODE if applicable",
-          "pattern": "^[A-Z]{2}[A-Z0-9]{3}$"
-        },
-        "countryCode": {
-          "type": "string",
-          "description": "ISO 3166-1 alpha-2",
-          "pattern": "^[A-Z]{2}$"
-        },
-        "metadata": {
           "type": "object",
-          "description": "Optional application-specific extensions; must not redefine standardized fields.",
-          "additionalProperties": true
+          "description": "Postal address of the place.",
+          "properties": {
+            "streetAddress": {
+              "type": "string",
+              "description": "Street and house number."
+            },
+            "postalCode": {
+              "type": "string",
+              "description": "Postal code."
+            },
+            "addressLocality": {
+              "type": "string",
+              "description": "City or town."
+            },
+            "addressCountry": {
+              "type": "string",
+              "description": "ISO 3166-1 alpha-2 country code, e.g. \"NL\".",
+              "pattern": "^[A-Z]{2}$"
+            }
+          },
+          "additionalProperties": false
         }
       },
-      "required": [],
+      "minProperties": 1,
       "additionalProperties": false,
-      "anyOf": [
-        {
-          "required": [
-            "address"
-          ]
-        },
-        {
-          "required": [
-            "unLocationCode"
-          ]
-        }
-      ]
+      "description": "Where the goods are collected (shipFrom) or delivered (shipTo). Identified by its GS1 GLN or, without one, by its address."
     },
-    "shipmentRequirements": {
+    "period": {
       "type": "object",
-      "description": "Extensible handling/cargo requirement; named categories are FMaaS profiles and may later map to DCSA reefer or dangerous-goods fields.",
       "properties": {
-        "type": {
+        "begin": {
           "type": "string",
-          "enum": [
-            "temperature",
-            "humidity",
-            "shock",
-            "dangerous_goods",
-            "handling",
-            "security",
-            "other"
-          ]
+          "description": "Not before this time.",
+          "format": "date-time"
         },
-        "parameters": {
-          "type": "object",
-          "additionalProperties": true
-        },
-        "metadata": {
-          "type": "object",
-          "description": "Optional application-specific extensions; must not redefine standardized fields.",
-          "additionalProperties": true
+        "end": {
+          "type": "string",
+          "description": "Not after this time.",
+          "format": "date-time"
         }
       },
-      "required": [
-        "type",
-        "parameters"
-      ],
-      "additionalProperties": false
-    },
-    "deliveryWindow": {
-      "type": "object",
-      "description": "Shipper-requested or contractually agreed transit-day constraints from pickup, not a predicted ETA.",
-      "properties": {
-        "preferredDeliveryDays": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "latestDeliveryDays": {
-          "type": "integer",
-          "minimum": 1
-        }
-      },
-      "required": [],
+      "minProperties": 1,
       "additionalProperties": false,
-      "anyOf": [
-        {
-          "required": [
-            "preferredDeliveryDays"
-          ]
-        },
-        {
-          "required": [
-            "latestDeliveryDays"
-          ]
-        }
-      ]
+      "description": "Time window the shipper asks for (plannedDespatch: when the goods leave; plannedDelivery: when they arrive), as GS1 logisticEventPeriod."
     }
   }
 }
