@@ -63,9 +63,27 @@
           "minLength": 1
         },
         "quantity": {
-          "type": "integer",
+          "type": "object",
           "description": "Number of units of the item.",
-          "minimum": 1
+          "properties": {
+            "value": {
+              "type": "integer",
+              "description": "How many units.",
+              "minimum": 1
+            },
+            "unit": {
+              "type": "string",
+              "description": "UCUM code \"1\": a count of items.",
+              "enum": [
+                "1"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "unit"
+          ],
+          "additionalProperties": false
         },
         "declaredValue": {
           "type": "object",

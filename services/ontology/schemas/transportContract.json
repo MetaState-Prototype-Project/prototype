@@ -94,7 +94,7 @@
         },
         "unitPrice": {
           "type": "object",
-          "description": "Price for one unit of `quantity`.",
+          "description": "Price for one unit of `pricingBasis`.",
           "properties": {
             "value": {
               "type": "number",
@@ -113,22 +113,28 @@
           ],
           "additionalProperties": false
         },
+        "pricingBasis": {
+          "type": "string",
+          "description": "UCUM code of what `unitPrice` is per, e.g. \"h\" (hour), \"km\", \"t\" (tonne), or \"1\" (once: per shipment, container or milestone).",
+          "minLength": 1
+        },
         "quantity": {
           "type": "object",
-          "description": "What the price is per, and how many. Leave out `value` when the number is measured during transport, e.g. hours or kilometres actually used.",
+          "description": "Agreed number of units, in the same unit as `pricingBasis`. Leave out when the number is measured during transport, e.g. hours or kilometres actually used.",
           "properties": {
             "value": {
               "type": "number",
-              "description": "Number of units agreed.",
+              "description": "Number of units.",
               "minimum": 0
             },
             "unit": {
               "type": "string",
-              "description": "UCUM code of the unit, e.g. \"h\" (hour), \"km\", \"t\" (tonne), or \"1\" (once: per shipment, container or milestone).",
+              "description": "UCUM code of the unit, the same as `pricingBasis`.",
               "minLength": 1
             }
           },
           "required": [
+            "value",
             "unit"
           ],
           "additionalProperties": false
@@ -138,7 +144,7 @@
         "kind",
         "description",
         "unitPrice",
-        "quantity"
+        "pricingBasis"
       ],
       "additionalProperties": false
     },
