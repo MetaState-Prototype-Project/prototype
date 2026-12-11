@@ -29,7 +29,7 @@
         "FULLY_REJECTED"
       ]
     },
-    "reason": {
+    "note": {
       "type": "string",
       "description": "Why the request was rejected, in words."
     },

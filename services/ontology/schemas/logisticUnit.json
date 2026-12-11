@@ -59,40 +59,94 @@
     },
     "dimensions": {
       "type": "object",
-      "description": "Outer dimensions of the logistic unit, measured as in the GS1 Package Measurement Rules. All three are in `unit`.",
+      "description": "Outer dimensions of the logistic unit, measured as in the GS1 Package Measurement Rules.",
       "properties": {
         "height": {
-          "type": "number",
+          "type": "object",
           "description": "Height, from the base to the top.",
-          "exclusiveMinimum": 0
+          "properties": {
+            "value": {
+              "type": "number",
+              "description": "The value, in `unit`.",
+              "exclusiveMinimum": 0
+            },
+            "unit": {
+              "type": "string",
+              "description": "UCUM code of the length unit: mm, cm, m, [in_i] (inch) or [ft_i] (foot).",
+              "enum": [
+                "mm",
+                "cm",
+                "m",
+                "[in_i]",
+                "[ft_i]"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "unit"
+          ],
+          "additionalProperties": false
         },
         "width": {
-          "type": "number",
+          "type": "object",
           "description": "Width, from left to right.",
-          "exclusiveMinimum": 0
+          "properties": {
+            "value": {
+              "type": "number",
+              "description": "The value, in `unit`.",
+              "exclusiveMinimum": 0
+            },
+            "unit": {
+              "type": "string",
+              "description": "UCUM code of the length unit: mm, cm, m, [in_i] (inch) or [ft_i] (foot).",
+              "enum": [
+                "mm",
+                "cm",
+                "m",
+                "[in_i]",
+                "[ft_i]"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "unit"
+          ],
+          "additionalProperties": false
         },
         "depth": {
-          "type": "number",
+          "type": "object",
           "description": "Depth, from front to back.",
-          "exclusiveMinimum": 0
-        },
-        "unit": {
-          "type": "string",
-          "description": "UCUM code of the length unit: mm, cm, m, [in_i] (inch) or [ft_i] (foot).",
-          "enum": [
-            "mm",
-            "cm",
-            "m",
-            "[in_i]",
-            "[ft_i]"
-          ]
+          "properties": {
+            "value": {
+              "type": "number",
+              "description": "The value, in `unit`.",
+              "exclusiveMinimum": 0
+            },
+            "unit": {
+              "type": "string",
+              "description": "UCUM code of the length unit: mm, cm, m, [in_i] (inch) or [ft_i] (foot).",
+              "enum": [
+                "mm",
+                "cm",
+                "m",
+                "[in_i]",
+                "[ft_i]"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "unit"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
         "height",
         "width",
-        "depth",
-        "unit"
+        "depth"
       ],
       "additionalProperties": false
     },

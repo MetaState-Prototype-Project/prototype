@@ -21,9 +21,9 @@
       "description": "Envelope URI of the ShipmentRequest the report is about.",
       "pattern": "^w3ds://@[^/\\s]+/[^/\\s]+$"
     },
-    "transportStatusProvider": {
+    "authorEName": {
       "type": "string",
-      "description": "eName of the party that reports, e.g. the carrier, a terminal or the shipper.",
+      "description": "eName of the party that reports, e.g. the carrier, a terminal or the shipper (GS1: transport status provider).",
       "pattern": "^@[^\\s]+$"
     },
     "transportStatusConditionCode": {
@@ -31,12 +31,12 @@
       "description": "GS1 transport status condition code (based on UN/EDIFACT 4405), e.g. \"31\" (en route), \"40\" (arrival at port), \"11\" (cleared by port authority).",
       "pattern": "^[0-9A-Z]{1,3}$"
     },
-    "transportStatusDateTime": {
+    "occurredAt": {
       "type": "string",
       "description": "When the reported status applied.",
       "format": "date-time"
     },
-    "logisticLocation": {
+    "location": {
       "$ref": "#/definitions/location"
     },
     "estimatedArrival": {
@@ -62,8 +62,8 @@
   },
   "required": [
     "id",
-    "transportStatusProvider",
-    "transportStatusDateTime",
+    "authorEName",
+    "occurredAt",
     "createdAt"
   ],
   "additionalProperties": false,

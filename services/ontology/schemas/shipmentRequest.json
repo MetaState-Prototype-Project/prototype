@@ -4,7 +4,7 @@
   "title": "ShipmentRequest",
   "domain": "mobility",
   "type": "object",
-  "description": "A shipper's request to transport one or more LogisticUnits, based on the GS1 Transport Instruction. Changed only by the shipper; each change increases revisionNumber.",
+  "description": "A shipper's request to transport one or more LogisticUnits, based on the GS1 Transport Instruction. Changed only by the shipper; each change increases revision.",
   "properties": {
     "id": {
       "type": "string",
@@ -52,7 +52,7 @@
     "plannedDelivery": {
       "$ref": "#/definitions/period"
     },
-    "revisionNumber": {
+    "revision": {
       "type": "integer",
       "description": "Revision of the request: 1 at first, one higher after each change.",
       "minimum": 1
@@ -79,7 +79,7 @@
     "logisticUnits",
     "shipFrom",
     "shipTo",
-    "revisionNumber",
+    "revision",
     "createdAt"
   ],
   "additionalProperties": false,
@@ -124,7 +124,7 @@
     "period": {
       "type": "object",
       "properties": {
-        "begin": {
+        "start": {
           "type": "string",
           "description": "Not before this time.",
           "format": "date-time"

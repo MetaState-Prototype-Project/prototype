@@ -25,14 +25,9 @@
       "description": "Envelope URI of the ShipmentRequest this offer answers. Leave out for an offer open to anyone.",
       "pattern": "^w3ds://@[^/\\s]+/[^/\\s]+$"
     },
-    "currency": {
-      "type": "string",
-      "description": "ISO 4217 currency code of every amount in the offer, e.g. \"EUR\".",
-      "pattern": "^[A-Z]{3}$"
-    },
     "lineItems": {
       "type": "array",
-      "description": "The offered price terms. The amount due is the sum of the charges minus the allowances.",
+      "description": "The offered price terms, all in the same currency. The amount due is the sum of the charges minus the allowances.",
       "minItems": 1,
       "items": {
         "$ref": "#/definitions/lineItem"
@@ -74,7 +69,6 @@
   "required": [
     "id",
     "logisticServicesSeller",
-    "currency",
     "lineItems",
     "createdAt"
   ],
@@ -97,9 +91,25 @@
           "description": "What the line is for, e.g. \"Barge Rotterdam to Enschede\" or \"Volume discount\"."
         },
         "unitPrice": {
-          "type": "number",
-          "description": "Price for one unit, in the currency of the record.",
-          "minimum": 0
+          "type": "object",
+          "description": "Price for one unit (`unit` of the line).",
+          "properties": {
+            "value": {
+              "type": "number",
+              "description": "The amount, in the currency given in `unit`.",
+              "minimum": 0
+            },
+            "unit": {
+              "type": "string",
+              "description": "ISO 4217 currency code, e.g. \"EUR\".",
+              "pattern": "^[A-Z]{3}$"
+            }
+          },
+          "required": [
+            "value",
+            "unit"
+          ],
+          "additionalProperties": false
         },
         "unit": {
           "type": "string",
@@ -160,7 +170,7 @@
     "period": {
       "type": "object",
       "properties": {
-        "begin": {
+        "start": {
           "type": "string",
           "description": "Not before this time.",
           "format": "date-time"

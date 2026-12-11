@@ -4,7 +4,7 @@
   "title": "TransportContract",
   "domain": "mobility",
   "type": "object",
-  "description": "Agreement between a buyer and a seller of logistics services, usually the shipper and the carrier, to carry out an accepted TransportOffer. Signed by both parties through SigningEnvelope. It can be changed only when both parties agree: each change increases revisionNumber and is signed again by both.",
+  "description": "Agreement between a buyer and a seller of logistics services, usually the shipper and the carrier, to carry out an accepted TransportOffer. Signed by both parties through SigningEnvelope. It can be changed only when both parties agree: each change increases revision and is signed again by both.",
   "properties": {
     "id": {
       "type": "string",
@@ -30,14 +30,9 @@
       "description": "Envelope URI of the accepted TransportOffer.",
       "pattern": "^w3ds://@[^/\\s]+/[^/\\s]+$"
     },
-    "currency": {
-      "type": "string",
-      "description": "ISO 4217 currency code of every amount in the contract, e.g. \"EUR\".",
-      "pattern": "^[A-Z]{3}$"
-    },
     "lineItems": {
       "type": "array",
-      "description": "The agreed price terms. The amount due is the sum of the charges minus the allowances.",
+      "description": "The agreed price terms, all in the same currency. The amount due is the sum of the charges minus the allowances.",
       "minItems": 1,
       "items": {
         "$ref": "#/definitions/lineItem"
@@ -49,7 +44,7 @@
     "plannedDropOff": {
       "$ref": "#/definitions/period"
     },
-    "revisionNumber": {
+    "revision": {
       "type": "integer",
       "description": "Revision of the contract: 1 at first, one higher after each change.",
       "minimum": 1
@@ -75,9 +70,8 @@
     "logisticServicesBuyer",
     "logisticServicesSeller",
     "acceptedOffer",
-    "currency",
     "lineItems",
-    "revisionNumber",
+    "revision",
     "createdAt"
   ],
   "additionalProperties": false,
@@ -99,9 +93,25 @@
           "description": "What the line is for, e.g. \"Barge Rotterdam to Enschede\" or \"Volume discount\"."
         },
         "unitPrice": {
-          "type": "number",
-          "description": "Price for one unit, in the currency of the record.",
-          "minimum": 0
+          "type": "object",
+          "description": "Price for one unit (`unit` of the line).",
+          "properties": {
+            "value": {
+              "type": "number",
+              "description": "The amount, in the currency given in `unit`.",
+              "minimum": 0
+            },
+            "unit": {
+              "type": "string",
+              "description": "ISO 4217 currency code, e.g. \"EUR\".",
+              "pattern": "^[A-Z]{3}$"
+            }
+          },
+          "required": [
+            "value",
+            "unit"
+          ],
+          "additionalProperties": false
         },
         "unit": {
           "type": "string",
@@ -125,7 +135,7 @@
     "period": {
       "type": "object",
       "properties": {
-        "begin": {
+        "start": {
           "type": "string",
           "description": "Not before this time.",
           "format": "date-time"

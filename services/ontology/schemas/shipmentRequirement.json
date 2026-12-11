@@ -26,37 +26,53 @@
       "description": "Temperature range the logistic unit must stay in.",
       "properties": {
         "minimum": {
-          "type": "number",
-          "description": "Lowest allowed temperature, in `unit`."
+          "type": "object",
+          "description": "Lowest allowed temperature.",
+          "properties": {
+            "value": {
+              "type": "number",
+              "description": "The value, in `unit`."
+            },
+            "unit": {
+              "type": "string",
+              "description": "UCUM code: Cel (degree Celsius) or [degF] (degree Fahrenheit).",
+              "enum": [
+                "Cel",
+                "[degF]"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "unit"
+          ],
+          "additionalProperties": false
         },
         "maximum": {
-          "type": "number",
-          "description": "Highest allowed temperature, in `unit`."
-        },
-        "unit": {
-          "type": "string",
-          "description": "UCUM code: Cel (degree Celsius) or [degF] (degree Fahrenheit).",
-          "enum": [
-            "Cel",
-            "[degF]"
-          ]
+          "type": "object",
+          "description": "Highest allowed temperature.",
+          "properties": {
+            "value": {
+              "type": "number",
+              "description": "The value, in `unit`."
+            },
+            "unit": {
+              "type": "string",
+              "description": "UCUM code: Cel (degree Celsius) or [degF] (degree Fahrenheit).",
+              "enum": [
+                "Cel",
+                "[degF]"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "unit"
+          ],
+          "additionalProperties": false
         }
       },
-      "required": [
-        "unit"
-      ],
-      "anyOf": [
-        {
-          "required": [
-            "minimum"
-          ]
-        },
-        {
-          "required": [
-            "maximum"
-          ]
-        }
-      ],
+      "minProperties": 1,
       "additionalProperties": false
     },
     "unNumber": {
