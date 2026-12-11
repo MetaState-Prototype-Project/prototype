@@ -33,16 +33,16 @@
         "$ref": "#/definitions/lineItem"
       }
     },
-    "pickUpLocation": {
+    "shipFrom": {
       "$ref": "#/definitions/location"
     },
-    "dropOffLocation": {
+    "shipTo": {
       "$ref": "#/definitions/location"
     },
-    "plannedPickUp": {
+    "plannedDespatch": {
       "$ref": "#/definitions/period"
     },
-    "plannedDropOff": {
+    "plannedDelivery": {
       "$ref": "#/definitions/period"
     },
     "validThrough": {
@@ -92,7 +92,7 @@
         },
         "unitPrice": {
           "type": "object",
-          "description": "Price for one unit (`unit` of the line).",
+          "description": "Price for one unit of `quantity`.",
           "properties": {
             "value": {
               "type": "number",
@@ -111,22 +111,32 @@
           ],
           "additionalProperties": false
         },
-        "unit": {
-          "type": "string",
-          "description": "UCUM code of what the price is per, e.g. \"h\" (hour), \"km\", \"t\" (tonne), or \"1\" (once: per shipment, container or milestone).",
-          "minLength": 1
-        },
         "quantity": {
-          "type": "number",
-          "description": "Number of units agreed. Leave out when it is measured during transport, e.g. hours or kilometres actually used.",
-          "minimum": 0
+          "type": "object",
+          "description": "What the price is per, and how many. Leave out `value` when the number is measured during transport, e.g. hours or kilometres actually used.",
+          "properties": {
+            "value": {
+              "type": "number",
+              "description": "Number of units agreed.",
+              "minimum": 0
+            },
+            "unit": {
+              "type": "string",
+              "description": "UCUM code of the unit, e.g. \"h\" (hour), \"km\", \"t\" (tonne), or \"1\" (once: per shipment, container or milestone).",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "unit"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
         "kind",
         "description",
         "unitPrice",
-        "unit"
+        "quantity"
       ],
       "additionalProperties": false
     },
@@ -165,7 +175,7 @@
       },
       "minProperties": 1,
       "additionalProperties": false,
-      "description": "Where the carrier collects (pickUpLocation) or delivers (dropOffLocation) the goods: a door, terminal or hub. Identified by its GS1 GLN or, without one, by its address."
+      "description": "Where the carrier collects (shipFrom) or delivers (shipTo) the goods: a door, terminal or hub. Identified by its GS1 GLN or, without one, by its address."
     },
     "period": {
       "type": "object",
@@ -183,7 +193,7 @@
       },
       "minProperties": 1,
       "additionalProperties": false,
-      "description": "Offered time window (plannedPickUp: when the carrier collects; plannedDropOff: when it delivers), as GS1 logisticEventPeriod."
+      "description": "Offered time window (plannedDespatch: when the carrier collects the goods; plannedDelivery: when it delivers them), as GS1 logisticEventPeriod."
     }
   }
 }
