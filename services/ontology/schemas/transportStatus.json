@@ -1,0 +1,139 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "2f24d29d-0663-47fc-b878-dcc4f1584165",
+  "title": "TransportStatus",
+  "domain": "mobility",
+  "type": "object",
+  "description": "A status report on a LogisticUnit or a ShipmentRequest during transport, as in the GS1 Transport Status Notification: what happened, when and where, and the estimated time of arrival. Any party involved can report, so reports from different parties can be compared. Changed only by the party that reported it.",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Id of this record (MetaEnvelope id, UUID).",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "logisticUnit": {
+      "type": "string",
+      "description": "Envelope URI of the LogisticUnit the report is about.",
+      "pattern": "^w3ds://@[^/\\s]+/[^/\\s]+$"
+    },
+    "shipmentRequest": {
+      "type": "string",
+      "description": "Envelope URI of the ShipmentRequest the report is about.",
+      "pattern": "^w3ds://@[^/\\s]+/[^/\\s]+$"
+    },
+    "authorEName": {
+      "type": "string",
+      "description": "eName of the party that reports, e.g. the carrier, a terminal or the shipper (GS1: transport status provider).",
+      "pattern": "^@[^\\s]+$"
+    },
+    "transportStatusConditionCode": {
+      "type": "string",
+      "description": "GS1 transport status condition code (based on UN/EDIFACT 4405), e.g. \"31\" (en route), \"40\" (arrival at port), \"11\" (cleared by port authority).",
+      "pattern": "^[0-9A-Z]{1,3}$"
+    },
+    "occurredAt": {
+      "type": "string",
+      "description": "When the reported status applied.",
+      "format": "date-time"
+    },
+    "location": {
+      "$ref": "#/definitions/location"
+    },
+    "estimatedArrival": {
+      "type": "string",
+      "description": "Estimated time of arrival at the destination (GS1 EANCOM transport status: arrival date/time, estimated).",
+      "format": "date-time"
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Any extra data a platform needs that the fields above do not cover.",
+      "additionalProperties": true
+    },
+    "createdAt": {
+      "type": "string",
+      "description": "When the report was made.",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "description": "When the report was last changed.",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "id",
+    "authorEName",
+    "occurredAt",
+    "createdAt"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "location": {
+      "type": "object",
+      "properties": {
+        "gln": {
+          "type": "string",
+          "description": "GS1 Global Location Number of the place (13 digits).",
+          "pattern": "^[0-9]{13}$"
+        },
+        "address": {
+          "type": "object",
+          "description": "Postal address of the place.",
+          "properties": {
+            "streetAddress": {
+              "type": "string",
+              "description": "Street and house number."
+            },
+            "postalCode": {
+              "type": "string",
+              "description": "Postal code."
+            },
+            "addressLocality": {
+              "type": "string",
+              "description": "City or town."
+            },
+            "addressCountry": {
+              "type": "string",
+              "description": "ISO 3166-1 alpha-2 country code, e.g. \"NL\".",
+              "pattern": "^[A-Z]{2}$"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "minProperties": 1,
+      "additionalProperties": false,
+      "description": "Where the reported status applied. Identified by its GS1 GLN or, without one, by its address."
+    }
+  },
+  "allOf": [
+    {
+      "anyOf": [
+        {
+          "required": [
+            "logisticUnit"
+          ]
+        },
+        {
+          "required": [
+            "shipmentRequest"
+          ]
+        }
+      ]
+    },
+    {
+      "anyOf": [
+        {
+          "required": [
+            "transportStatusConditionCode"
+          ]
+        },
+        {
+          "required": [
+            "estimatedArrival"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,170 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "f4ee2f67-ca11-47f0-9a37-ac4aeb280d23",
+  "title": "TransportContract",
+  "domain": "mobility",
+  "type": "object",
+  "description": "Agreement between a buyer and a seller of logistics services, usually the shipper and the carrier, to carry out an accepted TransportOffer. Signed by both parties through SigningEnvelope. It can be changed only when both parties agree: each change increases revision and is signed again by both.",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Id of this record (MetaEnvelope id, UUID).",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "label": {
+      "type": "string",
+      "description": "Human-readable label, e.g. \"SC-385\"."
+    },
+    "logisticServicesBuyer": {
+      "type": "string",
+      "description": "eName of the party that buys the transport service, usually the shipper.",
+      "pattern": "^@[^\\s]+$"
+    },
+    "logisticServicesSeller": {
+      "type": "string",
+      "description": "eName of the party that sells the transport service, usually the carrier.",
+      "pattern": "^@[^\\s]+$"
+    },
+    "acceptedOffer": {
+      "type": "string",
+      "description": "Envelope URI of the accepted TransportOffer.",
+      "pattern": "^w3ds://@[^/\\s]+/[^/\\s]+$"
+    },
+    "lineItems": {
+      "type": "array",
+      "description": "The agreed price terms, all in the same currency. The amount due is the sum of the charges minus the allowances.",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/lineItem"
+      }
+    },
+    "plannedDespatch": {
+      "$ref": "#/definitions/period"
+    },
+    "plannedDelivery": {
+      "$ref": "#/definitions/period"
+    },
+    "revision": {
+      "type": "integer",
+      "description": "Revision of the contract: 1 at first, one higher after each change.",
+      "minimum": 1
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Any extra data a platform needs that the fields above do not cover.",
+      "additionalProperties": true
+    },
+    "createdAt": {
+      "type": "string",
+      "description": "When the contract was first made.",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "description": "When the latest agreed change was made.",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "id",
+    "logisticServicesBuyer",
+    "logisticServicesSeller",
+    "acceptedOffer",
+    "lineItems",
+    "revision",
+    "createdAt"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "lineItem": {
+      "type": "object",
+      "description": "One price term: a charge, which is added, or an allowance such as a discount, which is subtracted. Amounts are never negative; `kind` says which way they count.",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "Whether the line is added (charge) or subtracted (allowance).",
+          "enum": [
+            "charge",
+            "allowance"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "description": "What the line is for, e.g. \"Barge Rotterdam to Enschede\" or \"Volume discount\"."
+        },
+        "unitPrice": {
+          "type": "object",
+          "description": "Price for one unit of `pricingBasis`.",
+          "properties": {
+            "value": {
+              "type": "number",
+              "description": "The amount, in the currency given in `unit`.",
+              "minimum": 0
+            },
+            "unit": {
+              "type": "string",
+              "description": "ISO 4217 currency code, e.g. \"EUR\".",
+              "pattern": "^[A-Z]{3}$"
+            }
+          },
+          "required": [
+            "value",
+            "unit"
+          ],
+          "additionalProperties": false
+        },
+        "pricingBasis": {
+          "type": "string",
+          "description": "UCUM code of what `unitPrice` is per, e.g. \"h\" (hour), \"km\", \"t\" (tonne), or \"1\" (once: per shipment, container or milestone).",
+          "minLength": 1
+        },
+        "quantity": {
+          "type": "object",
+          "description": "Agreed number of units, in the same unit as `pricingBasis`. Leave out when the number is measured during transport, e.g. hours or kilometres actually used.",
+          "properties": {
+            "value": {
+              "type": "number",
+              "description": "Number of units.",
+              "minimum": 0
+            },
+            "unit": {
+              "type": "string",
+              "description": "UCUM code of the unit, the same as `pricingBasis`.",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "value",
+            "unit"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "description",
+        "unitPrice",
+        "pricingBasis"
+      ],
+      "additionalProperties": false
+    },
+    "period": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "string",
+          "description": "Not before this time.",
+          "format": "date-time"
+        },
+        "end": {
+          "type": "string",
+          "description": "Not after this time.",
+          "format": "date-time"
+        }
+      },
+      "minProperties": 1,
+      "additionalProperties": false,
+      "description": "Agreed time window (plannedDespatch: when the carrier collects the goods; plannedDelivery: when it delivers them), as GS1 logisticEventPeriod."
+    }
+  }
+}

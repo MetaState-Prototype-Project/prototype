@@ -1,0 +1,60 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "93ae23fb-dc80-45ec-942f-de8fdc36e5c8",
+  "title": "ShipmentRequestResponse",
+  "domain": "mobility",
+  "type": "object",
+  "description": "A carrier's answer to a ShipmentRequest (its parent): accepted or rejected, as in the GS1 Transport Instruction Response. Changed only by the carrier.",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Id of this record (MetaEnvelope id, UUID).",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "parent": {
+      "type": "string",
+      "description": "Envelope URI of the ShipmentRequest this answers.",
+      "pattern": "^w3ds://@[^/\\s]+/[^/\\s]+$"
+    },
+    "logisticServicesSeller": {
+      "type": "string",
+      "description": "eName of the party that answers, usually the carrier.",
+      "pattern": "^@[^\\s]+$"
+    },
+    "status": {
+      "type": "string",
+      "description": "GS1 response status: FULLY_ACCEPTED or FULLY_REJECTED.",
+      "enum": [
+        "FULLY_ACCEPTED",
+        "FULLY_REJECTED"
+      ]
+    },
+    "note": {
+      "type": "string",
+      "description": "Why the request was rejected, in words."
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Any extra data a platform needs that the fields above do not cover.",
+      "additionalProperties": true
+    },
+    "createdAt": {
+      "type": "string",
+      "description": "When the answer was given.",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "description": "When the answer was last changed.",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "id",
+    "parent",
+    "logisticServicesSeller",
+    "status",
+    "createdAt"
+  ],
+  "additionalProperties": false
+}

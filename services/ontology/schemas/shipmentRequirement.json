@@ -1,0 +1,106 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "af5638ae-4c74-4ffc-a9d6-7e52dbf9b258",
+  "title": "ShipmentRequirement",
+  "domain": "mobility",
+  "type": "object",
+  "description": "A handling requirement for a LogisticUnit, given as a GS1 handling instruction code, with a temperature range or UN number when the code needs one. A logistic unit can have several. Changed only by the owner of the logistic unit.",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Id of this record (MetaEnvelope id, UUID).",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "logisticUnit": {
+      "type": "string",
+      "description": "Envelope URI of the LogisticUnit the requirement is for.",
+      "pattern": "^w3ds://@[^/\\s]+/[^/\\s]+$"
+    },
+    "handlingInstructionCode": {
+      "type": "string",
+      "description": "GS1 handling instruction code, e.g. OTC (temperature control), AVI (live animal), EAT (foodstuffs), HWC (handle with care), HAZ_T (hazardous during transport).",
+      "pattern": "^[0-9A-Z_]{1,5}$"
+    },
+    "temperature": {
+      "type": "object",
+      "description": "Temperature range the logistic unit must stay in.",
+      "properties": {
+        "minimum": {
+          "type": "object",
+          "description": "Lowest allowed temperature.",
+          "properties": {
+            "value": {
+              "type": "number",
+              "description": "The value, in `unit`."
+            },
+            "unit": {
+              "type": "string",
+              "description": "UCUM code: Cel (degree Celsius) or [degF] (degree Fahrenheit).",
+              "enum": [
+                "Cel",
+                "[degF]"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "unit"
+          ],
+          "additionalProperties": false
+        },
+        "maximum": {
+          "type": "object",
+          "description": "Highest allowed temperature.",
+          "properties": {
+            "value": {
+              "type": "number",
+              "description": "The value, in `unit`."
+            },
+            "unit": {
+              "type": "string",
+              "description": "UCUM code: Cel (degree Celsius) or [degF] (degree Fahrenheit).",
+              "enum": [
+                "Cel",
+                "[degF]"
+              ]
+            }
+          },
+          "required": [
+            "value",
+            "unit"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "minProperties": 1,
+      "additionalProperties": false
+    },
+    "unNumber": {
+      "type": "string",
+      "description": "UN number of the dangerous goods (4 digits), e.g. \"1203\".",
+      "pattern": "^[0-9]{4}$"
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Any extra data a platform needs that the fields above do not cover.",
+      "additionalProperties": true
+    },
+    "createdAt": {
+      "type": "string",
+      "description": "When the record was created.",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "description": "When the record was last updated.",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "id",
+    "logisticUnit",
+    "handlingInstructionCode",
+    "createdAt"
+  ],
+  "additionalProperties": false
+}

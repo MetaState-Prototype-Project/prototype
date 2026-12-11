@@ -1,0 +1,205 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "9282c53c-5d80-4f7a-b243-ce5c68db1888",
+  "title": "TransportOffer",
+  "domain": "mobility",
+  "type": "object",
+  "description": "A carrier's offer to transport goods, in answer to a ShipmentRequest (its parent) or open to anyone. Changed only by the seller until it is accepted.",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Id of this record (MetaEnvelope id, UUID).",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "label": {
+      "type": "string",
+      "description": "Human-readable label, e.g. \"TO-112\"."
+    },
+    "logisticServicesSeller": {
+      "type": "string",
+      "description": "eName of the party that makes and is bound by the offer, usually the carrier.",
+      "pattern": "^@[^\\s]+$"
+    },
+    "parent": {
+      "type": "string",
+      "description": "Envelope URI of the ShipmentRequest this offer answers. Leave out for an offer open to anyone.",
+      "pattern": "^w3ds://@[^/\\s]+/[^/\\s]+$"
+    },
+    "lineItems": {
+      "type": "array",
+      "description": "The offered price terms, all in the same currency. The amount due is the sum of the charges minus the allowances.",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/lineItem"
+      }
+    },
+    "shipFrom": {
+      "$ref": "#/definitions/location"
+    },
+    "shipTo": {
+      "$ref": "#/definitions/location"
+    },
+    "plannedDespatch": {
+      "$ref": "#/definitions/period"
+    },
+    "plannedDelivery": {
+      "$ref": "#/definitions/period"
+    },
+    "validUntil": {
+      "type": "string",
+      "description": "Until when the offer can be accepted.",
+      "format": "date-time"
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Any extra data a platform needs that the fields above do not cover.",
+      "additionalProperties": true
+    },
+    "createdAt": {
+      "type": "string",
+      "description": "When the offer was made.",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "description": "When the offer was last changed.",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "id",
+    "logisticServicesSeller",
+    "lineItems",
+    "createdAt"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "lineItem": {
+      "type": "object",
+      "description": "One price term: a charge, which is added, or an allowance such as a discount, which is subtracted. Amounts are never negative; `kind` says which way they count.",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "Whether the line is added (charge) or subtracted (allowance).",
+          "enum": [
+            "charge",
+            "allowance"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "description": "What the line is for, e.g. \"Barge Rotterdam to Enschede\" or \"Volume discount\"."
+        },
+        "unitPrice": {
+          "type": "object",
+          "description": "Price for one unit of `pricingBasis`.",
+          "properties": {
+            "value": {
+              "type": "number",
+              "description": "The amount, in the currency given in `unit`.",
+              "minimum": 0
+            },
+            "unit": {
+              "type": "string",
+              "description": "ISO 4217 currency code, e.g. \"EUR\".",
+              "pattern": "^[A-Z]{3}$"
+            }
+          },
+          "required": [
+            "value",
+            "unit"
+          ],
+          "additionalProperties": false
+        },
+        "pricingBasis": {
+          "type": "string",
+          "description": "UCUM code of what `unitPrice` is per, e.g. \"h\" (hour), \"km\", \"t\" (tonne), or \"1\" (once: per shipment, container or milestone).",
+          "minLength": 1
+        },
+        "quantity": {
+          "type": "object",
+          "description": "Agreed number of units, in the same unit as `pricingBasis`. Leave out when the number is measured during transport, e.g. hours or kilometres actually used.",
+          "properties": {
+            "value": {
+              "type": "number",
+              "description": "Number of units.",
+              "minimum": 0
+            },
+            "unit": {
+              "type": "string",
+              "description": "UCUM code of the unit, the same as `pricingBasis`.",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "value",
+            "unit"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "description",
+        "unitPrice",
+        "pricingBasis"
+      ],
+      "additionalProperties": false
+    },
+    "location": {
+      "type": "object",
+      "properties": {
+        "gln": {
+          "type": "string",
+          "description": "GS1 Global Location Number of the place (13 digits).",
+          "pattern": "^[0-9]{13}$"
+        },
+        "address": {
+          "type": "object",
+          "description": "Postal address of the place.",
+          "properties": {
+            "streetAddress": {
+              "type": "string",
+              "description": "Street and house number."
+            },
+            "postalCode": {
+              "type": "string",
+              "description": "Postal code."
+            },
+            "addressLocality": {
+              "type": "string",
+              "description": "City or town."
+            },
+            "addressCountry": {
+              "type": "string",
+              "description": "ISO 3166-1 alpha-2 country code, e.g. \"NL\".",
+              "pattern": "^[A-Z]{2}$"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "minProperties": 1,
+      "additionalProperties": false,
+      "description": "Where the carrier collects (shipFrom) or delivers (shipTo) the goods: a door, terminal or hub. Identified by its GS1 GLN or, without one, by its address."
+    },
+    "period": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "string",
+          "description": "Not before this time.",
+          "format": "date-time"
+        },
+        "end": {
+          "type": "string",
+          "description": "Not after this time.",
+          "format": "date-time"
+        }
+      },
+      "minProperties": 1,
+      "additionalProperties": false,
+      "description": "Offered time window (plannedDespatch: when the carrier collects the goods; plannedDelivery: when it delivers them), as GS1 logisticEventPeriod."
+    }
+  }
+}
