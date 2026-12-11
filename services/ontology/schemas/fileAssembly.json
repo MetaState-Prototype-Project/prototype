@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "1b800b3b-cf62-4971-b0b5-bc17e0f22734",
+  "title": "FileAssembly",
+  "domain": "storage",
+  "description": "ONE file stored as several byte parts, because an eVault holds at most 250 MB in one file. Concatenating the files named in `parts`, in that order, gives exactly `size` bytes whose SHA-256 is `sha256`; a reader verifies that before presenting the result as the file, and must not present it if it does not hold. Each part is an ordinary blob written by `uploadFile` on the SAME vault as this record, typed `application/octet-stream` and named `<name>.part-001`, `.part-002`, … so that no reader mistakes a part for a playable or openable file; a part carries no pointer back to the whole — the order lives only here. This is deliberately not a `File` (that schema requires an md5 of a blob, and the whole has no blob of its own) and not a `w3ds-file-v1` (which addresses a blob). The list is called `parts`, not `segments` or `media`: elsewhere those name playable stretches of time, and a part is a slice of bytes that plays nothing on its own. A Message that carries an assembly names it in its own field (Meshenger writes `fileAssembly` = this record's envelope URI) and carries NO `fileId`, so an application that does not know this type shows no attachment rather than the first part passed off as the whole. The part size is the writer's choice and nothing depends on it.",
+  "type": "object",
+  "required": ["name", "size", "sha256", "parts"],
+  "additionalProperties": true,
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The original file name of the whole, as the sender chose it."
+    },
+    "mimeType": {
+      "type": "string",
+      "description": "MIME type of the WHOLE file (e.g. video/mp4). The parts are application/octet-stream whatever this says."
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Size of the whole file in bytes — the sum of the parts' sizes."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the whole file (the parts concatenated in order), lowercase hex."
+    },
+    "parts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^w3ds://file\\?id=@[^/\\s]+/[^/\\s]+$",
+        "description": "File URI of one part, on the same vault as this record."
+      },
+      "description": "The parts, in order. Position is meaningful: the first item is the first bytes of the file."
+    }
+  }
+}
