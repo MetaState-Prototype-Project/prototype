@@ -1,0 +1,69 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "schemaId": "9cf4bb82-d18c-4eb8-b1cc-6730026800c7",
+    "title": "MemberAvailability",
+    "domain": "community",
+    "description": "A member's availability to one organisation, from a moment on: away on holiday, busy, do not disturb, or available again. Lives in the ORGANISATION's own vault, so a person can be away for one organisation and available to another. Append-only: every change is a new record, and a record is never updated or deleted once written, so the records together are the member's availability history in that organisation. A member's current state there is the newest record for them whose `since` has passed and whose `until`, if any, has not; with none, they are available. Written only by the member, through any platform acting for them; a reader ignores a record whose eVault-history author is neither the member nor a platform acting for them. A person's availability to everyone is AvailabilityStatus in their own vault, a separate record that this one neither reads nor changes. Privacy: the kind of absence can be special-category data ('Sick'), and the organisation holds it after the member leaves; a member may ask the organisation to delete their records, and platforms honour that. Fields are left out when unknown; none is ever null. Two records for one member are both valid whatever their periods (overlapping, identical, one ending where the next starts): the newest one whose `since` has passed decides the current state. 'Newest' means: among the member's records whose `since` has passed and whose `until`, if any, has not, the one with the latest `createdAt`; with equal `createdAt` the latest `since`; with both equal, either (both records stay valid). A record in another organisation's vault is about that organisation: a record whose `organizationEName` names another vault than the one it is stored in is invalid.",
+    "type": "object",
+    "properties": {
+        "organizationEName": {
+            "type": "string",
+            "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "description": "eName of the organisation: '@' and a lower-case UUID. It must be the eName of the vault the record is stored in; another eName, even an existing one, makes the record invalid."
+        },
+        "memberEName": {
+            "type": "string",
+            "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "description": "eName of the member this record is about: '@' and a lower-case UUID of a person (a community, company or platform makes the record invalid) who has a Membership of the organisation without an endedAt (a person with no Membership, or with an ended one, makes the record invalid; the writer's duty, and a reader that can check may reject it)."
+        },
+        "state": {
+            "type": "string",
+            "enum": [
+                "available",
+                "away",
+                "busy",
+                "dnd"
+            ],
+            "description": "'available': ends whatever the previous record said. 'away': not there, e.g. on holiday or ill. 'busy': there but with little time. 'dnd': do not disturb. The same four states as AvailabilityStatus. A record with state 'available' may still carry `until`, `typeName`, `note` or `autoReply`: it is valid (they say nothing more than the record already does). Any other value, or a different case, makes the record invalid. `since` later than a given `until` (for example a record whose since lies after its own until) makes the record invalid whatever the state."
+        },
+        "since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this state starts. May be in the future, for an absence planned ahead.. RFC 3339 date-time: a real calendar date and time, 'T' and 'Z' in either case, 'Z' or a numeric offset (hours 00-23, minutes 00-59); a date alone, a time without zone, a space instead of 'T', an epoch number, hour 24, year 0000 or a leap second 23:59:60 makes the record invalid. Fractional seconds are allowed. No limit in the past or the future (a planned absence is valid); it may be before or after createdAt. It may lie before the date the member's Membership started: the record is still valid (not checked)."
+        },
+        "until": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this state ends by itself. Left out when it lasts until the member writes the next record. Never earlier than since (compared as instants): earlier makes the record invalid; equal is valid. A past `until` (a lapsed record) is valid. RFC 3339 date-time: a real calendar date and time, 'T' and 'Z' in either case, 'Z' or a numeric offset (hours 00-23, minutes 00-59); a date alone, a time without zone, a space instead of 'T', an epoch number, hour 24, year 0000 or a leap second 23:59:60 makes the record invalid. Fractional seconds are allowed. Offsets count: 2026-12-10T00:00:00+01:00 is earlier than 2026-12-10T00:00:00Z, so such an until after that since makes the record invalid."
+        },
+        "typeName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The kind of absence in the organisation's own words, as it named it at the time ('Holiday', 'Parental leave'). Carried by name, not by id, so the record still reads correctly after the organisation renames or removes the kind. One line (no line feed, carriage return, vertical tab, form feed, U+0085, U+2028 or U+2029 anywhere in it). No space at either end ('space' = any character with the Unicode White_Space property, U+0085 included; U+180E, U+FEFF and zero-width characters are not spaces); a text with no visible character makes the record invalid, so an empty text is invalid (leave the field out). Whether it is one of the organisation's kinds is not checked: the record is valid either way. It may be set with any state (away, busy, dnd or available): valid.",
+            "pattern": "^(?![\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\u200B-\\u200D\\u2060\\uFEFF]*$)[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000](?:[^\\r\\n\\u000B\\u000C\\u0085\\u2028\\u2029]*[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000])?$"
+        },
+        "note": {
+            "type": "string",
+            "description": "The member's own note for the other members. May span several lines. No space at either end ('space' = any character with the Unicode White_Space property, U+0085 included; U+180E, U+FEFF and zero-width characters are not spaces); a text with no visible character makes the record invalid, so an empty text is invalid (leave the field out).",
+            "pattern": "^(?![\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\u200B-\\u200D\\u2060\\uFEFF]*$)[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000](?:[\\s\\S]*[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000])?$"
+        },
+        "autoReply": {
+            "type": "string",
+            "description": "A reply platforms may send for the member to messages they get within the organisation while this state lasts. May span several lines. No space at either end ('space' = any character with the Unicode White_Space property, U+0085 included; U+180E, U+FEFF and zero-width characters are not spaces); a text with no visible character makes the record invalid, so an empty text is invalid (leave the field out).",
+            "pattern": "^(?![\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\u200B-\\u200D\\u2060\\uFEFF]*$)[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000](?:[\\s\\S]*[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000])?$"
+        },
+        "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the record was written. RFC 3339 date-time: a real calendar date and time, 'T' and 'Z' in either case, 'Z' or a numeric offset (hours 00-23, minutes 00-59); a date alone, a time without zone, a space instead of 'T', an epoch number, hour 24, year 0000 or a leap second 23:59:60 makes the record invalid. Fractional seconds are allowed. More than 5 minutes after the moment the record is stored (the clock of the eVault that stores it) makes the record invalid; exactly 5 minutes is valid."
+        }
+    },
+    "required": [
+        "organizationEName",
+        "memberEName",
+        "state",
+        "since",
+        "createdAt"
+    ],
+    "additionalProperties": false
+}
