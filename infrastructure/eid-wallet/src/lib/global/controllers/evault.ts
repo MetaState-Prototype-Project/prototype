@@ -8,6 +8,12 @@ import axios from "axios";
 import { GraphQLClient } from "graphql-request";
 import { syncPublicKeyToEvault } from "wallet-sdk";
 import NotificationService from "../../services/NotificationService";
+import {
+    AUTH_MANDATE_ONTOLOGY,
+    ledgerAcl,
+    ledgerRecord,
+    revocationPayload,
+} from "../../utils/authMandate";
 import type { KeyService } from "./key";
 import type { UserController } from "./user";
 
@@ -389,6 +395,60 @@ export class VaultController {
         if (!errors?.length) return;
         const message = errors[0]?.message ?? "Unknown GraphQL error";
         throw new Error(`[UserProfile ${operation}] ${message}`);
+    }
+
+    /**
+     * Appends a signed login (or revocation) to the AuthMandate ledger in
+     * this user's own eVault. Platforms that act for the user are held to the
+     * latest login recorded here, so this runs before the login is posted.
+     */
+    async appendAuthMandate(signed: {
+        payload: string;
+        signature: string;
+    }): Promise<void> {
+        const vault = await this.vault;
+        if (!vault?.ename) throw new Error("No eVault to record the login in");
+        const record = ledgerRecord(signed);
+        if (record.ename !== vault.ename) {
+            throw new Error("The mandate names another user");
+        }
+        const client = await this.ensureClient(vault.ename, vault.ename);
+        const response = await client.request<CreateMetaEnvelopeResponse>(
+            CREATE_META_ENVELOPE,
+            {
+                input: {
+                    ontology: AUTH_MANDATE_ONTOLOGY,
+                    payload: record,
+                    acl: [vault.ename],
+                    _acl: ledgerAcl(vault.ename),
+                },
+            },
+        );
+        const errors = response.createMetaEnvelope.errors;
+        if (errors?.length) {
+            throw new Error(
+                `[AuthMandate create] ${errors[0]?.message ?? "Unknown GraphQL error"}`,
+            );
+        }
+    }
+
+    /**
+     * Logs the user out of a platform for good: signs a revocation for the
+     * platform's origin and appends it, so every mandate the platform holds
+     * from before now stops working.
+     */
+    async revokeAuthMandate(
+        platformUrl: string,
+        now = new Date(),
+    ): Promise<void> {
+        const vault = await this.vault;
+        if (!vault?.ename)
+            throw new Error("No eVault to record the revocation in");
+        if (!this.#keyService)
+            throw new Error("No key to sign the revocation with");
+        const payload = revocationPayload(vault.ename, platformUrl, now);
+        const signature = await this.#keyService.sign(payload);
+        await this.appendAuthMandate({ payload, signature });
     }
 
     /**

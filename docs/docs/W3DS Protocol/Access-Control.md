@@ -164,7 +164,27 @@ X-ON-BEHALF-OF: @<user the platform is acting for>
 
 When present, that user is the party, and the platform carrying the request is recorded alongside it — so a grant to the user applies at user specificity, and a grant to the platform still applies at platform specificity. When absent, the platform itself is the party.
 
-**This is an assertion, not a proof.** The platform's token does not attest to the user, so the claim is exactly as trustworthy as the platform making it. A platform can therefore reach what a user was granted, including permissions broader than its own. That is deliberate: specificity is what makes a user grant mean anything, and a platform that can write to a vault can already act as its users in other ways.
+**The claim must be backed by an auth mandate.** The platform's token does not attest to the user, so the platform also sends `X-AUTH-MANDATE`: the user's signed login on that platform (see [Authentication](./Authentication.md#auth-mandates-optional)), base64url-encoded as `{"payload","signature"}`.
+
+```
+X-ON-BEHALF-OF: @<user the platform is acting for>
+X-AUTH-MANDATE: <base64url of {"payload": "w3ds-mandate/v1\n…", "signature": "…"}>
+```
+
+The eVault accepts the user as the party only when all of these hold:
+- the mandate is signed by that user;
+- it names the user;
+- its audience is the origin of the token's `platform` claim;
+- it is no older than the maximum age;
+- it is the user's latest login on that platform in the user's own ledger, and no revocation follows it.
+
+When the vault being accessed is not the user's, the eVault asks the user's eVault through `POST /auth-mandates/check` and caches the answer for a minute.
+
+**Without a valid mandate the request is downgraded, not refused.** It is evaluated exactly as if the header were absent: the platform is the party, and the user's grants do not apply. `author` is recorded only for a proven user.
+
+**Operator settings:**
+- `EVAULT_TRUST_ON_BEHALF_OF=true` restores the old behaviour of taking the header on the platform's word, for platforms that have not migrated.
+- `EVAULT_AUTH_MANDATE_MAX_AGE_DAYS` sets the maximum age (default 30).
 
 What the header cannot do is escape a denial. Denials match the party, the platform carrying the request, **and** the party's groups, so a denied platform stays denied no matter whose name it puts in the header.
 

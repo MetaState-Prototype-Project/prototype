@@ -123,11 +123,16 @@ X-ENAME: @<vault owner>
 X-ON-BEHALF-OF: @<the user you are acting for>
 ```
 
+Send the user's latest login on your platform with it, as `X-AUTH-MANDATE`. You get that mandate by asking for one at login (`buildAuthOffer({ ..., mandate: true })`, then `verifyLogin`). Store it, replacing the user's previous one. With `web3-adapter`, pass a `mandateProvider` that returns the stored mandate for an eName and the headers are added for you. See [Auth mandates](../W3DS%20Protocol/Authentication.md#auth-mandates-optional).
+
 That user becomes the party the policy is evaluated against, and your platform is recorded alongside them — so a user grant applies at user specificity while a grant to your platform still applies at platform specificity. Omit the header and your platform is the party.
 
 Two things to be clear about:
 
-- **It is your assertion, not a proof.** The eVault has no way to check it, so it trusts you. That also means it will let you reach what the user was granted, which may be broader than your own grant. Do not send a user's eName on a request that user did not actually initiate.
+- **It only counts with a current mandate.** The mandate must be the user's most recent login on your platform: once they log in again, revoke your access, or it passes the eVault's maximum age, it stops working.
+  - The request is then treated as your platform's own, not refused.
+  - It is not stored with the user as its author.
+  - Do not send a user's eName on a request that user did not actually initiate.
 - **It will not get you past a denial.** Denials match your platform as well as the asserted user, so a policy that excludes your platform still excludes it whatever name you send.
 
 Only `@`-prefixed eNames count as parties. Anything else is ignored rather than treated as an identity.

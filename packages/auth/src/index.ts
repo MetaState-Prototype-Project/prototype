@@ -4,6 +4,20 @@ export { createAuthGuard } from "./guard.js";
 export { buildAuthOffer } from "./auth-offer.js";
 export type { AuthOffer } from "./auth-offer.js";
 export { verifyLoginSignature } from "./verify-login.js";
+export { verifyLogin, verifyLoginMandate } from "./verify-mandate.js";
+export type {
+	LoginRequestBody,
+	MandateLoginConfig,
+	MandateLoginError,
+	MandateLoginResult,
+	VerifyLoginOptions,
+} from "./verify-mandate.js";
+export {
+	AUTH_MANDATE_HEADER,
+	decodeMandateHeader,
+	encodeMandateHeader,
+} from "@metastate-foundation/delegation";
+export type { SignedMandate } from "@metastate-foundation/delegation";
 export type {
 	AuthUser,
 	JwtPayload,

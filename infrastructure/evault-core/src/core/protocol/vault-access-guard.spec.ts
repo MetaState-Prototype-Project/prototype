@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from "vitest";
 import { VaultAccessGuard, VaultContext } from "./vault-access-guard";
 import { GroupMembershipService, Permission } from "../acl";
 import { DbService } from "../db/db.service";
@@ -1156,6 +1156,41 @@ describe("granular _acl policies", () => {
         const PLATFORM = "@platform-delegating";
         const USER = "@user-delegated";
 
+        /** Proves only the mandate "valid", and records what it was asked. */
+        const prover = {
+            prove: vi.fn(async (input: { header?: string | null }) =>
+                input.header === "valid"
+                    ? ({ ok: true } as const)
+                    : ({ ok: false, code: "BAD_SIGNATURE" } as const),
+            ),
+        };
+        let delegating: VaultAccessGuard;
+
+        beforeAll(() => {
+            delegating = new VaultAccessGuard(
+                dbService,
+                undefined,
+                undefined,
+                prover,
+            );
+        });
+
+        afterEach(() => {
+            delete process.env.EVAULT_TRUST_ON_BEHALF_OF;
+        });
+
+        /** User may do anything, the carrying platform may only read. */
+        const userOutranksPlatform = {
+            v: 1,
+            grants: [
+                { ename: PLATFORM, perms: 0x01 },
+                { ename: USER, perms: 0x0f },
+            ],
+            denials: { enames: [], conditions: [] },
+            default_perms: 0x00,
+            require: [],
+        };
+
         const storeWithPolicy = async (eName: string, _acl: any) => {
             const result = await dbService.storeMetaEnvelope(
                 { ontology: "Test", payload: { field: "value" }, acl: ["*"], _acl },
@@ -1180,29 +1215,140 @@ describe("granular _acl policies", () => {
             });
         };
 
-        it("takes the asserted user as the party, outranking the platform grant", async () => {
+        it("takes a proven user as the party, outranking the platform grant", async () => {
             const eName = "@vault-delegated-1";
-            const id = await storeWithPolicy(eName, {
-                v: 1,
-                grants: [
-                    { ename: PLATFORM, perms: 0x01 },
-                    { ename: USER, perms: 0x0f },
-                ],
-                denials: { enames: [], conditions: [] },
-                default_perms: 0x00,
-                require: [],
-            });
+            const id = await storeWithPolicy(eName, userOutranksPlatform);
 
             const context = await contextFor(eName, { platform: PLATFORM }, {
                 onBehalfOf: USER,
+                authMandate: "valid",
             });
             const resolver = vi.fn(async () => ({ id }));
 
             // The user grant is more specific, so it decides -- even though the
             // platform carrying the request holds only READ.
             await expect(
-                guard.middleware(resolver, Permission.DELETE)(null, { id }, context),
+                delegating.middleware(resolver, Permission.DELETE)(null, { id }, context),
             ).resolves.toBeDefined();
+            expect(context.onBehalfOfProven).toBe(true);
+            expect(prover.prove).toHaveBeenCalledWith({
+                header: "valid",
+                onBehalfOf: USER,
+                platform: PLATFORM,
+                vaultEName: eName,
+            });
+        });
+
+        it("acts as the platform when the mandate does not prove the user", async () => {
+            const eName = "@vault-delegated-unproven";
+            const id = await storeWithPolicy(eName, userOutranksPlatform);
+            const resolver = vi.fn(async () => ({ id }));
+
+            for (const authMandate of ["forged", undefined]) {
+                const context = await contextFor(eName, { platform: PLATFORM }, {
+                    onBehalfOf: USER,
+                    authMandate,
+                });
+                // Downgraded, not rejected: the platform's own READ still works...
+                await expect(
+                    delegating.middleware(resolver, Permission.READ)(null, { id }, context),
+                ).resolves.toBeDefined();
+                expect(context.onBehalfOfProven).toBe(false);
+                // ...but the user's grant does not apply.
+                await expect(
+                    delegating.middleware(resolver, Permission.DELETE)(null, { id }, context),
+                ).rejects.toThrow("Access denied");
+            }
+        });
+
+        it("proves an assertion once per request, however many resolvers run", async () => {
+            const eName = "@vault-delegated-once";
+            const id = await storeWithPolicy(eName, userOutranksPlatform);
+            const context = await contextFor(eName, { platform: PLATFORM }, {
+                onBehalfOf: USER,
+                authMandate: "valid",
+            });
+            const resolver = vi.fn(async () => ({ id }));
+            await Promise.all([
+                delegating.middleware(resolver)(null, { id }, context),
+                delegating.middleware(resolver)(null, { id }, context),
+            ]);
+            await delegating.middleware(resolver)(null, { id }, context);
+            expect(prover.prove).toHaveBeenCalledTimes(1);
+        });
+
+        it("trusts a bare assertion only under EVAULT_TRUST_ON_BEHALF_OF", async () => {
+            const eName = "@vault-delegated-trusted";
+            const id = await storeWithPolicy(eName, userOutranksPlatform);
+            process.env.EVAULT_TRUST_ON_BEHALF_OF = "true";
+            const context = await contextFor(eName, { platform: PLATFORM }, {
+                onBehalfOf: USER,
+            });
+            await expect(
+                delegating.middleware(vi.fn(async () => ({ id })), Permission.DELETE)(
+                    null,
+                    { id },
+                    context,
+                ),
+            ).resolves.toBeDefined();
+            expect(prover.prove).not.toHaveBeenCalled();
+        });
+
+        it("cannot prove anything without a prover", async () => {
+            const eName = "@vault-delegated-noprover";
+            const id = await storeWithPolicy(eName, userOutranksPlatform);
+            const context = await contextFor(eName, { platform: PLATFORM }, {
+                onBehalfOf: USER,
+                authMandate: "valid",
+            });
+            await expect(
+                guard.middleware(vi.fn(async () => ({ id })), Permission.DELETE)(
+                    null,
+                    { id },
+                    context,
+                ),
+            ).rejects.toThrow("Access denied");
+        });
+
+        it("legacy: a request without X-ON-BEHALF-OF never asks for a mandate", async () => {
+            const eName = "@vault-delegated-legacy";
+            const id = await storeWithPolicy(eName, {
+                ...userOutranksPlatform,
+                grants: [{ ename: USER, perms: 0x0f }],
+            });
+            // A token whose own subject is the user still acts as that user.
+            const context = await contextFor(eName, { platform: PLATFORM }, {
+                currentUser: USER,
+            });
+            await expect(
+                delegating.middleware(vi.fn(async () => ({ id })), Permission.DELETE)(
+                    null,
+                    { id },
+                    context,
+                ),
+            ).resolves.toBeDefined();
+            expect(prover.prove).not.toHaveBeenCalled();
+            expect(context.onBehalfOfProven).toBeUndefined();
+        });
+
+        it("legacy: a record without a policy stays open to any valid platform token", async () => {
+            const eName = "@vault-delegated-legacy-acl";
+            const result = await dbService.storeMetaEnvelope(
+                { ontology: "Test", payload: { field: "value" }, acl: [USER] },
+                [USER],
+                eName,
+            );
+            const id = result.metaEnvelope.id;
+            for (const extra of [{}, { onBehalfOf: USER }, { onBehalfOf: USER, authMandate: "forged" }]) {
+                const context = await contextFor(eName, { platform: PLATFORM }, extra);
+                await expect(
+                    delegating.middleware(vi.fn(async () => ({ id })), Permission.UPDATE)(
+                        null,
+                        { id },
+                        context,
+                    ),
+                ).resolves.toBeDefined();
+            }
         });
 
         it("falls back to the platform when no user is asserted", async () => {
@@ -1238,12 +1384,14 @@ describe("granular _acl policies", () => {
 
             const context = await contextFor(eName, { platform: PLATFORM }, {
                 onBehalfOf: USER,
+                authMandate: "valid",
             });
             const resolver = vi.fn(async () => ({ id }));
 
             await expect(
-                guard.middleware(resolver)(null, { id }, context),
+                delegating.middleware(resolver)(null, { id }, context),
             ).rejects.toThrow("Access denied");
+            expect(context.onBehalfOfProven).toBe(true);
         });
 
         it("ignores a currentUser that is a signing-key id rather than a party", async () => {
@@ -1299,10 +1447,12 @@ describe("group grants and denials end to end", () => {
         let grouped: VaultAccessGuard;
 
         beforeAll(() => {
+            // Group logic is under test here, not mandates: every assertion proves.
             grouped = new VaultAccessGuard(
                 dbService,
                 undefined,
                 new GroupMembershipService(dbService),
+                { prove: async () => ({ ok: true }) },
             );
         });
 
@@ -1415,8 +1565,11 @@ describe("group grants and denials end to end", () => {
             });
 
             const context = await contextFor(eName, MEMBER);
+            const ungrouped = new VaultAccessGuard(dbService, undefined, undefined, {
+                prove: async () => ({ ok: true }),
+            });
             await expect(
-                guard.middleware(vi.fn(async () => ({ id })))(null, { id }, context),
+                ungrouped.middleware(vi.fn(async () => ({ id })))(null, { id }, context),
             ).resolves.toBeDefined();
         });
     });

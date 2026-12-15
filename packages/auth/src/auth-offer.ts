@@ -10,6 +10,8 @@ export function buildAuthOffer(config: AuthOfferConfig): AuthOffer {
 	const callbackPath = config.callbackPath ?? "/api/auth";
 	const url = new URL(callbackPath, config.baseUrl).toString();
 	const session = uuidv4();
-	const uri = `w3ds://auth?redirect=${url}&session=${session}&platform=${config.platform}`;
+	let uri = `w3ds://auth?redirect=${url}&session=${session}&platform=${config.platform}`;
+	// Opt-in: wallets that know mandates sign one; others ignore the flag.
+	if (config.mandate) uri += "&mandate=v1";
 	return { uri, session };
 }

@@ -1,5 +1,5 @@
 import * as jose from "jose";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import {
     type E2ETestServer,
     type ProvisionedEVault,
@@ -902,6 +902,12 @@ describe("Idiomatic GraphQL API", () => {
         };
 
         it("restores an earlier version, recording who asked for it", async () => {
+            // The platform asserts the user without a mandate; the operator's
+            // switch makes the eVault take that assertion, as it used to.
+            process.env.EVAULT_TRUST_ON_BEHALF_OF = "true";
+            onTestFinished(() => {
+                delete process.env.EVAULT_TRUST_ON_BEHALF_OF;
+            });
             const id = await create({ title: "first" });
             await makeGraphQLRequest(
                 server,
@@ -964,6 +970,34 @@ describe("Idiomatic GraphQL API", () => {
                 if (!entry) await new Promise((r) => setTimeout(r, 100));
             }
             expect(entry?.operation).toBe("update");
+        });
+
+        it("does not record an unproven assertion as the author", async () => {
+            const id = await create({ title: "first" });
+            const result = await makeGraphQLRequest(
+                server,
+                ROLLBACK,
+                { id, version: 1 },
+                {
+                    ...getAuthHeaders(),
+                    "X-ON-BEHALF-OF": USER,
+                    "X-AUTH-MANDATE": "not-a-mandate",
+                },
+            );
+            // Downgraded to the platform, not refused.
+            expect(result.rollbackMetaEnvelope.errors).toEqual([]);
+
+            const history = await makeGraphQLRequest(
+                server,
+                `query History($id: ID!) {
+                    metaEnvelopeHistory(id: $id) { edges { node { version author } } }
+                }`,
+                { id },
+                getAuthHeaders(),
+            );
+            const latest = history.metaEnvelopeHistory.edges[0].node;
+            expect(latest.version).toBe(2);
+            expect(latest.author).not.toBe(USER);
         });
 
         it("brings back a removed record", async () => {
@@ -1549,6 +1583,34 @@ describe("Idiomatic GraphQL API", () => {
             for (const createdId of createdIds) {
                 expect(queriedIds).toContain(createdId);
             }
+        });
+    });
+    describe("POST /auth-mandates/check", () => {
+        const check = (body: unknown, headers: Record<string, string> = { "X-ENAME": "@mandate-user" }) =>
+            fetch(`http://localhost:${server.fastifyPort}/auth-mandates/check`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", ...headers },
+                body: JSON.stringify(body),
+            });
+
+        it("requires X-ENAME and a complete body", async () => {
+            const noEName = await check(
+                { payload: "p", signature: "s", audience: "https://a.example" },
+                {},
+            );
+            expect(noEName.status).toBe(400);
+            const incomplete = await check({ payload: "p" });
+            expect(incomplete.status).toBe(400);
+        });
+
+        it("answers no for a mandate it cannot read", async () => {
+            const response = await check({
+                payload: "6f1c2a7e-6a8b-4d3e-9c1f-2b7a8e9d0c11",
+                signature: "s",
+                audience: "https://a.example",
+            });
+            expect(response.status).toBe(200);
+            expect(await response.json()).toEqual({ ok: false, code: "MALFORMED" });
         });
     });
 });
