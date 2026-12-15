@@ -3,58 +3,194 @@
   "schemaId": "550e8400-e29b-41d4-a716-446655440003",
   "title": "Chat",
   "domain": "communication",
-  "type": "object",
-  "properties": {
-    "id": {
-      "type": "string",
-      "format": "uuid",
-      "description": "The unique identifier for the chat"
-    },
-    "name": {
-      "type": "string",
-      "description": "The name of the chat (for group chats)"
-    },
-    "type": {
-      "type": "string",
-      "enum": [
-        "direct",
-        "group"
-      ],
-      "description": "The type of chat (direct message or group chat)"
-    },
-    "participantIds": {
-      "type": "array",
-      "items": {
-        "type": "string",
-        "format": "uuid"
+  "oneOf": [
+    {
+      "title": "Chat",
+      "description": "A chat, held in one vault: the canonical record every participant's platform reads A direct chat may carry every property a group may (name, avatarUrl, lastMessageId, isArchived): none depends on `type` except the two people it needs. `isArchived` and `updatedAt` do not depend on each other: an archived chat without `updatedAt` is valid. Several chats with the same people, the same name or the same two persons as a direct chat are all valid (folding duplicates is a platform's own policy); two chats held together with the same `id` make the records invalid.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The unique identifier of the chat: a lower-case UUID. It need not equal the record's MetaEnvelope id (a reader addresses the chat by the envelope id); an upper-case UUID or any other text makes the record invalid.",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the chat (for group chats). One line (no line feed, carriage return, vertical tab, form feed, U+0085, U+2028 or U+2029 anywhere in it), no space at either end ('space' = any character with the Unicode White_Space property; U+180E, U+FEFF and zero-width characters are not spaces); a text with no visible character makes the record invalid, so an empty name is invalid (leave the field out). A group may have no name; a direct chat with a name is still valid.",
+          "pattern": "^(?![\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\u200B-\\u200D\\u2060\\uFEFF]*$)[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000](?:[^\\r\\n\\u000B\\u000C\\u0085\\u2028\\u2029]*[^\\t\\n\\u000B\\u000C\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000])?$"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "direct",
+            "group"
+          ],
+          "description": "The type of chat (direct message or group chat). Anything else makes the record invalid. A direct chat has exactly two people (see participants)."
+        },
+        "participants": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "description": "eNames of the people in the chat, each '@' and a lower-case UUID; any kind of identity is allowed (the kind is not checked) and the eName need not name an existing identity (not checked). This is the only list a writer fills. The same eName twice makes the record invalid. A chat needs `participants` or `participantIds` (or both; an empty list counts as present, a record with neither is invalid). A group may have any number of participants, none included; a direct chat has exactly two (see below). eVault access grants to a group eName resolve its members from this list, as they do from `participantIds`."
+        },
+        "participantIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "oneOf": [
+              {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              {
+                "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            ]
+          },
+          "description": "Deprecated: a writer must not write this, only `participants`. A reader still accepts what existing chats hold here: the id of a participant's User profile record (a lower-case UUID, which a reader must look up to find the person's eName; it is not checked against any record) or an eName ('@' and a lower-case UUID, as Meshenger wrote them); both forms may be mixed in one list. The same value twice makes the record invalid. A reader that finds both lists uses `participants`; a record with both is valid.",
+          "uniqueItems": true
+        },
+        "avatarUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL of the chat's picture (for group chats), or a w3ds://file URI"
+        },
+        "lastMessageId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "ID of the most recent message in the chat: a lower-case UUID (an upper-case one makes the record invalid). Whether such a Message exists, and in which vault, is not checked: the record is valid either way. A lower-case UUID that is the chat's own id, or the id of a Message of another chat, is equally valid: it is not looked up.",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the chat was created. RFC 3339 date-time: a real calendar date and time, 'T' and 'Z' in either case, 'Z' or a numeric offset (hours 00-23, minutes 00-59); a date alone, a time without zone, a space instead of 'T', an epoch number, hour 24, year 0000 or a leap second 23:59:60 makes the record invalid. Fractional seconds are allowed. Later than updatedAt (compared as instants), or more than 5 minutes after the moment the record is stored (the clock of the eVault that stores it), makes the record invalid; equal values are valid. Exactly 5 minutes after the moment of storage is still valid."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the chat was last updated; may be left out. RFC 3339 date-time: a real calendar date and time, 'T' and 'Z' in either case, 'Z' or a numeric offset (hours 00-23, minutes 00-59); a date alone, a time without zone, a space instead of 'T', an epoch number, hour 24, year 0000 or a leap second 23:59:60 makes the record invalid. Fractional seconds are allowed. Earlier than createdAt, or more than 5 minutes after the moment the record is stored, makes the record invalid. Exactly 5 minutes after the moment of storage is still valid."
+        },
+        "isArchived": {
+          "type": "boolean",
+          "description": "Whether the chat is archived; absent means not archived. Anything but true or false makes the record invalid."
+        }
       },
-      "description": "Array of user IDs participating in the chat"
+      "required": [
+        "id",
+        "type",
+        "createdAt"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "participants"
+          ]
+        },
+        {
+          "required": [
+            "participantIds"
+          ]
+        }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "direct"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "anyOf": [
+              {
+                "required": [
+                  "participants"
+                ],
+                "properties": {
+                  "participants": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                }
+              },
+              {
+                "not": {
+                  "required": [
+                    "participants"
+                  ]
+                },
+                "required": [
+                  "participantIds"
+                ],
+                "properties": {
+                  "participantIds": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
     },
-    "lastMessageId": {
-      "type": "string",
-      "format": "uuid",
-      "description": "ID of the most recent message in the chat"
-    },
-    "createdAt": {
-      "type": "string",
-      "format": "date-time",
-      "description": "When the chat was created"
-    },
-    "updatedAt": {
-      "type": "string",
-      "format": "date-time",
-      "description": "When the chat was last updated"
-    },
-    "isArchived": {
-      "type": "boolean",
-      "description": "Whether the chat is archived"
+    {
+      "title": "ChatReference",
+      "description": "A pointer to a chat held in another vault, written into a participant's own vault so the chat is found from there. Carries no chat state: read the canonical record it points at",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The unique identifier for this reference"
+        },
+        "isReference": {
+          "const": true,
+          "description": "Marks this record as a reference, not a chat"
+        },
+        "canonicalOwnerEName": {
+          "type": "string",
+          "description": "eName of the vault that holds the canonical chat"
+        },
+        "canonicalChatId": {
+          "type": "string",
+          "description": "The id of the canonical chat"
+        },
+        "canonicalEnvelopeId": {
+          "type": "string",
+          "description": "MetaEnvelope id of the canonical chat in that vault, when it differs from canonicalChatId"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "direct",
+            "group"
+          ],
+          "description": "The type of the chat it points at"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the reference was written"
+        }
+      },
+      "required": [
+        "isReference",
+        "canonicalOwnerEName",
+        "canonicalChatId"
+      ],
+      "additionalProperties": false
     }
-  },
-  "required": [
-    "id",
-    "type",
-    "participantIds",
-    "createdAt"
-  ],
-  "additionalProperties": false
+  ]
 }
