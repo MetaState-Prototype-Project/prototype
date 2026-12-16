@@ -1,180 +1,595 @@
 {
-    "$schema": "http://json-schema.org/draft-07/schema#",
-    "schemaId": "d09f875b-d1cc-4f31-af42-f0734ee30352",
-    "title": "ImageAnnotation",
-    "domain": "storage",
-    "description": "The annotations one person made on one image: boxes, polygons, masks, points, skeletons and whole-image tags, each with a label. Lives in the annotator's eVault and points at the image, which stays in its owner's eVault as a File record. One record per annotated image (or per annotated patch of an image, see annotatedRegion); it is updated in place as the annotator works. Annotations are kept as data, not as a file in some tool's export format, so any platform can read them, train on them or review them.",
-    "type": "object",
-    "definitions": {
-        "annotation": {
-            "type": "object",
-            "description": "One annotation on the image: a shape, or a tag that applies to the whole image",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "d09f875b-d1cc-4f31-af42-f0734ee30352",
+  "title": "ImageAnnotation",
+  "domain": "storage",
+  "description": "The annotations one person made on one image: boxes, polygons, masks, points, skeletons and whole-image tags, each usually with a label. Lives in any eVault: usually the annotator's, the image owner's or that of whoever the work was done for; which one is the writing platform's choice, and annotatedBy, not the vault, says who made the annotations. It points at the image, which stays in its owner's eVault as a File record. One record per annotated image (or per annotated patch of an image, see annotatedRegion); it is updated in place as the annotator works: an update replaces the record, so a record never coexists with an earlier version of itself: two versions held together are two records by the same annotator for the same work, image and region, which is invalid (below); versions read at different times from one MetaEnvelope are one record, each version judged on its own. Between successive versions, createdAt stays the same and updatedAt does not go back; these bind the writer and are checked by a reader that saw the earlier version, so neither version is invalid on its own. A record is identified by its MetaEnvelope id; the payload carries no id of its own. One vault holds at most one record per annotator, piece of work, image and region: the same annotatedBy, assignmentRef (absent counts as one piece of work), imageRef and annotatedRegion; two such records in one vault are invalid even when identical. Regions and other numbers compare by value (100 and 100.0 are the same), and an absent annotatedRegion is the same as null (both: the whole image). Other annotators' records for the same work, image and region may be held in the same vault or in other vaults, and the same annotator's record may be held in several vaults. Records are independent in time: overlapping patches or frames of one track need not share createdAt, and any status change between versions is allowed. Annotations are kept as data, not as a file in some tool's export format, so any platform can read them, train on them or review them. Validity of a record is judged from the record alone. Whether its labels and attributes belong to the label set at labelSetRef is a consistency check a reader makes when it also reads that set; that producedBy is a platform, that annotatedBy is a person is checked against the Registry; that the File at imageRef exists and holds an image, that labelSetRef and assignmentRef point to existing records of their ontologies, that the assignment at assignmentRef names annotatedBy, includes the image and names the same labelSetRef, and that records about one image agree on its size are checked by reading those records. None of these cross-record checks makes a record invalid, on its own or together with the other records involved: a failed check flags an inconsistency for the reader to handle; every other rule here, such as updatedAt not before createdAt, does. Each reference names one record: the vault that holds it (its eName) and its MetaEnvelope id (w3ds://<eName>/<MetaEnvelope id>). imageRef, labelSetRef and assignmentRef point to records of three different ontologies, so two of them can never name the same record: a record in which two references hold the same URI is invalid. References with the same MetaEnvelope id but different eNames name different records and are valid. Rules stated only in these descriptions are part of validity exactly like the schema keywords, and so are the format keywords: a timestamp without a UTC offset is invalid.",
+  "type": "object",
+  "definitions": {
+    "annotation": {
+      "type": "object",
+      "description": "One annotation on the image: a shape, or a tag that applies to the whole image",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "rectangle",
+            "polygon",
+            "polyline",
+            "points",
+            "ellipse",
+            "cuboid",
+            "mask",
+            "skeleton",
+            "tag"
+          ],
+          "description": "Kind of annotation. 'tag' labels the whole image and has no points; every other value is a shape whose geometry is in points. A tag carries only label, groupId, source and attributes: no other key, not even an empty points."
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\S([\\s\\S]*\\S)?$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Name of the label, e.g. 'tomato': non-blank text in any script, no length limit. Without labelSetRef it is free text; with labelSetRef it is one of that set's labels. null when the writer could not name it. Absent means the same as null. Allowed to be null even with labelSetRef. A skeleton's own label and its elements' labels are independent: any combination is valid. No leading or trailing whitespace; labels are compared exactly."
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "Geometry in pixels, x to the right and y down, relative to the full image or, when annotatedRegion is present, to the region's top-left corner. By type: rectangle [x1, y1, x2, y2] (two opposite corners); polygon, polyline and points [x1, y1, x2, y2, ...]; ellipse [cx, cy, rightX, topY] (the centre, then the x of the rightmost point and the y of the topmost point of the unrotated ellipse, so the radii are rightX - cx and cy - topY); cuboid the eight corners [x1, y1, ..., x8, y8]; mask a run-length encoding followed by its bounding box [..., left, top, right, bottom] (integer pixel indices, right and bottom inclusive, left ≤ right and top ≤ bottom, so a box is at least 1×1 pixel), where the runs alternate 0s and 1s row by row inside the box, continuing from the end of one row to the start of the next (raster order, so a run may span rows), starting with a run of 0s, which is 0 when the first pixel is set; every later run is at least 1, and at least one pixel is set; the box is tight: set pixels touch all four of its edges (a box with an empty edge row or column makes the record invalid); skeleton empty or absent, both valid (its points are in elements); a skeleton with numbers in points is invalid. Absent for a tag. Counts: rectangle and ellipse exactly 4 numbers, cuboid 16, polygon at least 3 vertices (an even number ≥ 6), polyline at least 2 points (even ≥ 4), points at least 1 point (even ≥ 2); there is no upper limit, so a pentagon is 10 numbers. A rectangle has non-zero width and height; an ellipse has rightX > cx and topY < cy. A mask's runs are non-negative integers whose sum is the box area (right-left+1)*(bottom-top+1). Every shape except skeleton must have points; a tag must not. Degenerate shapes are invalid: a polygon must not repeat a vertex (consecutive vertices, including last and first, differ; a closing copy of the first vertex is a repeat), must have non-zero area, and its edges must not cross or touch except where neighbouring edges share a vertex; a polyline must not repeat a point twice in a row (it may cross itself); points and cuboid must not repeat a point, and a cuboid whose corners outline zero area (all on one line) is degenerate too. Collinear vertices are fine as long as the polygon still has area. The two rectangle corners are opposite corners (either diagonal), so their midpoint is the rectangle's centre, which it rotates about."
+        },
+        "rotation": {
+          "type": "number",
+          "description": "Clockwise rotation in degrees around the shape's centre, 0 ≤ rotation < 360. Only rectangles and ellipses rotate: on every other type it is 0 or absent (both valid) and any other value makes the record invalid.",
+          "minimum": 0,
+          "exclusiveMaximum": 360
+        },
+        "occluded": {
+          "type": "boolean",
+          "description": "True when the object is partly hidden behind something else"
+        },
+        "outside": {
+          "type": "boolean",
+          "description": "true when a tracked object has left the image on this frame: the shape marks where it left and is not an object in the image. outside: true only on a shape with trackId (a skeleton included: it needs its own trackId); outside: false (or absent) is allowed on any shape. outside on a skeleton says nothing about its elements' outside values: any combination is valid. On a skeleton element, outside: true needs the skeleton's trackId. occluded and outside may both be true (valid); once the object is outside, occluded tells a reader nothing more."
+        },
+        "zOrder": {
+          "type": "integer",
+          "description": "Drawing order among overlapping shapes: any integer, higher is in front; only the order matters."
+        },
+        "groupId": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Annotations with the same non-zero groupId belong to one object, e.g. a box and its mask. 0 or absent means no group. Groups are scoped to one record. A group may mix labels and may include skeleton elements."
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "How the annotation was made: 'manual' (drawn by the annotator), 'semi-auto' (drawn with a model's help, e.g. Segment Anything), 'auto' (made by a model), 'file' (imported) or 'consensus' (merged from several annotators). Free text: other tools may use other words. When present it is null or non-blank text without leading or trailing whitespace; \"\" or \"  \" makes the record invalid.",
+          "pattern": "^\\S([\\s\\S]*\\S)?$"
+        },
+        "attributes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean"
+            ]
+          },
+          "description": "Extra facts about the object, as attribute name to a string, number or boolean, e.g. {\"ripeness\": \"green\"}. Free without labelSetRef; with it, the names and allowed values come from the label set. Absent means {}. Attribute names are non-blank text without leading or trailing whitespace; an empty name makes the record invalid. A name or value missing from the label set does not make the record invalid on its own (a cross-record check).",
+          "propertyNames": {
+            "pattern": "^\\S([\\s\\S]*\\S)?$"
+          }
+        },
+        "trackId": {
+          "type": "string",
+          "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "Present when the shape is one frame of an object tracked through a video or image sequence: an eName-form identifier, '@' followed by a lower-case UUID that the writer mints for the track (writers must not use a platform's internal database key; readers cannot check where it came from, so any '@' + lower-case UUID is valid). Shapes with the same trackId in the records of one assignment by one annotator are the same object. Not on skeleton elements (the skeleton carries it). One trackId appears at most once in a record (an object is in a frame once). Its scope is the records of one annotator with the same assignmentRef (records without assignmentRef form one scope). The same object may appear in two overlapping patch records of one frame. Any other form (a bare UUID, upper case, not a UUID, blank) makes the record invalid."
+        },
+        "elements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/annotation"
+          },
+          "description": "The parts of a skeleton: each a 'points' annotation with exactly one point (2 numbers) and its own label (e.g. 'stem', 'tip'). Required on a skeleton, not allowed on any other type. Elements may carry attributes, occluded, outside, zOrder, groupId and source; not trackId or elements. rotation on an element is 0 or absent. Element labels are unique within the skeleton, compared exactly ('Tip' and 'tip' differ); elements may come in any order (all valid), and two identical elements are invalid. Two elements with different labels may sit at the same coordinates (e.g. a folded joint); that is valid.",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
             "properties": {
-                "type": {
-                    "type": "string",
-                    "enum": [
-                        "rectangle",
-                        "polygon",
-                        "polyline",
-                        "points",
-                        "ellipse",
-                        "cuboid",
-                        "mask",
-                        "skeleton",
-                        "tag"
-                    ],
-                    "description": "Kind of annotation. 'tag' labels the whole image and has no points; every other value is a shape whose geometry is in points."
+              "type": {
+                "const": "rectangle"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "points"
+            ],
+            "properties": {
+              "points": {
+                "minItems": 4,
+                "maxItems": 4
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ellipse"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "points"
+            ],
+            "properties": {
+              "points": {
+                "minItems": 4,
+                "maxItems": 4
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "cuboid"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "points"
+            ],
+            "properties": {
+              "points": {
+                "minItems": 16,
+                "maxItems": 16
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "polygon"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "points"
+            ],
+            "properties": {
+              "points": {
+                "minItems": 6
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "polyline"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "points"
+            ],
+            "properties": {
+              "points": {
+                "minItems": 4
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "points"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "points"
+            ],
+            "properties": {
+              "points": {
+                "minItems": 2
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "mask"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "points"
+            ],
+            "properties": {
+              "points": {
+                "minItems": 5
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "tag"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "points"
+                  ]
                 },
-                "label": {
-                    "type": ["string", "null"],
-                    "description": "Name of the label, e.g. 'tomato'. When labelSetRef is present, the name is one of that label set's labels. null when the writer could not name it."
+                {
+                  "required": [
+                    "rotation"
+                  ]
                 },
-                "points": {
-                    "type": "array",
-                    "items": {
-                        "type": "number"
-                    },
-                    "description": "Geometry in pixels, x to the right and y down, relative to the full image or, when annotatedRegion is present, to the region's top-left corner. By type: rectangle [x1, y1, x2, y2] (two opposite corners); polygon, polyline and points [x1, y1, x2, y2, ...]; ellipse [cx, cy, rightX, topY] (the centre, then the x of the rightmost point and the y of the topmost point of the unrotated ellipse, so the radii are rightX - cx and cy - topY); cuboid the eight corners [x1, y1, ..., x8, y8]; mask a run-length encoding followed by its bounding box [..., left, top, right, bottom] (right and bottom inclusive), where the runs alternate 0s and 1s row by row inside the box, starting with a run of 0s; skeleton empty (its points are in elements). Absent for a tag."
+                {
+                  "required": [
+                    "elements"
+                  ]
                 },
-                "rotation": {
-                    "type": "number",
-                    "description": "Clockwise rotation in degrees around the shape's centre. 0 or absent for an unrotated shape."
+                {
+                  "required": [
+                    "occluded"
+                  ]
                 },
-                "occluded": {
-                    "type": "boolean",
-                    "description": "True when the object is partly hidden behind something else"
+                {
+                  "required": [
+                    "outside"
+                  ]
                 },
-                "outside": {
-                    "type": "boolean",
-                    "description": "True when a tracked object has left the image on this frame: the shape marks where it left and is not an object in the image"
+                {
+                  "required": [
+                    "zOrder"
+                  ]
                 },
-                "zOrder": {
-                    "type": "integer",
-                    "description": "Drawing order among overlapping shapes: higher is in front"
-                },
-                "groupId": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "description": "Annotations with the same non-zero groupId belong to one object, e.g. a box and its mask. 0 means no group."
-                },
-                "source": {
-                    "type": ["string", "null"],
-                    "description": "How the annotation was made: 'manual' (drawn by the annotator), 'semi-auto' (drawn with a model's help, e.g. Segment Anything), 'auto' (made by a model), 'file' (imported) or 'consensus' (merged from several annotators). Free text: other tools may use other words."
-                },
-                "attributes": {
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": ["string", "number", "boolean"]
-                    },
-                    "description": "Extra facts about the object, as attribute name to value, e.g. {\"ripeness\": \"green\"}. The names and allowed values come from the label set when labelSetRef is present."
-                },
-                "trackId": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "Present when the shape is one frame of an object tracked through a video or image sequence. Shapes with the same trackId in records of the same sequence are the same object."
-                },
-                "elements": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/annotation"
-                    },
-                    "description": "The parts of a skeleton, each a 'points' annotation with one point and its own label (e.g. 'stem', 'tip'). Only on a skeleton."
+                {
+                  "required": [
+                    "trackId"
+                  ]
                 }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "skeleton"
+              }
             },
-            "required": ["type"],
-            "additionalProperties": false
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "elements"
+            ],
+            "properties": {
+              "points": {
+                "maxItems": 0
+              },
+              "elements": {
+                "minItems": 1,
+                "items": {
+                  "required": [
+                    "type",
+                    "points",
+                    "label"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "points"
+                    },
+                    "points": {
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "label": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "not": {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "trackId"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "elements"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "elements"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "not": {
+                  "enum": [
+                    "rectangle",
+                    "ellipse"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "rotation": {
+                "const": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "skeleton"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "not": {
+              "required": [
+                "trackId"
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "elements": {
+                "items": {
+                  "properties": {
+                    "outside": {
+                      "not": {
+                        "const": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
+      ]
+    }
+  },
+  "properties": {
+    "annotatedBy": {
+      "type": "string",
+      "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "eName ('@' followed by a lower-case UUID; the Registry resolves eNames case-sensitively) of the person who made the annotations. The record may live in this person's eVault or in another one (for example the image owner's), so this need not be the eName of the vault holding it. May equal the eName in imageRef when people annotate their own images."
     },
-    "properties": {
-        "id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Identifier of the annotation the writer keeps stable across updates, so the same image annotated in the same piece of work always maps to the same record. Not the MetaEnvelope id."
-        },
-        "annotatedBy": {
-            "type": "string",
-            "pattern": "^@[^\\s]+$",
-            "description": "eName of the person who made the annotations. Should be the eName of the vault the record lives in."
-        },
-        "imageRef": {
-            "type": "string",
-            "minLength": 1,
-            "description": "MetaEnvelope id of the File record of the annotated image, in imageOwner's eVault"
-        },
-        "imageOwner": {
-            "type": "string",
-            "pattern": "^@[^\\s]+$",
-            "description": "eName of the eVault that holds the image's File record"
-        },
-        "imageWidth": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Width in pixels of the full image (not of the annotated region). 0 when the writer did not know it."
-        },
-        "imageHeight": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Height in pixels of the full image (not of the annotated region). 0 when the writer did not know it."
-        },
-        "annotations": {
-            "type": "array",
-            "items": {
-                "$ref": "#/definitions/annotation"
+    "imageRef": {
+      "type": "string",
+      "description": "Envelope URI of the image's File record (ontology File, schemaId a1b2c3d4-e5f6-7890-abcd-ef1234567890): w3ds://<eName of the vault that holds it>/<its MetaEnvelope id>, both parts lower-case, e.g. w3ds://@0b7e2d4c-1111-4a2b-9c3d-444455556666/7f3a91c2-2222-4b3c-8d4e-555566667777. The eName part is the image's owner: any party (a person, a company, a community or a platform), possibly annotatedBy itself; the image may live in any vault, and the record assumes ACLs allow its use. Two records with different imageRef values are about different images.",
+      "pattern": "^w3ds://@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "imageWidth": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Width in pixels of the full image (not of the annotated region). Required, at least 1: a writer that does not know the image size cannot write the record."
+    },
+    "imageHeight": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Height in pixels of the full image (not of the annotated region). Required, at least 1: a writer that does not know the image size cannot write the record."
+    },
+    "annotations": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/annotation"
+          },
+          {
+            "if": {
+              "properties": {
+                "outside": {
+                  "const": true
+                }
+              },
+              "required": [
+                "outside"
+              ]
             },
-            "description": "Everything annotated on the image (or inside annotatedRegion). An empty list means the annotator found nothing to annotate, not that the image was not looked at."
+            "then": {
+              "required": [
+                "trackId"
+              ]
+            }
+          }
+        ]
+      },
+      "description": "Everything annotated on the image (or inside annotatedRegion). An empty list means the annotator found nothing to annotate, not that the image was not looked at. Each item is one annotation; two identical items (equal in every key and value, key order aside, numbers by value so 300 and 300.0 are equal) are invalid. Items that differ in any key, such as two equal boxes with different trackIds (two tracked objects), are valid. Items that differ only in how a default is written (label null vs absent, groupId 0 vs absent) are not identical, so both are valid. Every shape lies inside the image: all of its geometry, with rotation applied and in full-image coordinates, is within 0..imageWidth and 0..imageHeight (it may end exactly at the edge; a mask's box covers up to right+1 and bottom+1). A rotated rectangle of width w and height h around centre (cx, cy) reaches cx ± (w/2·|cos θ| + h/2·|sin θ|) and cy ± (w/2·|sin θ| + h/2·|cos θ|); a rotated ellipse with radii a, b reaches cx ± √(a²cos²θ + b²sin²θ) and cy ± √(a²sin²θ + b²cos²θ). Example: rectangle [10, 10, 110, 90] rotated 30° reaches y = 50 − 59.6 = −9.6, so in full-image coordinates it lies outside the image unless the region origin lifts it. The inside-the-image rule applies to every skeleton element on its own; the region-overlap rule judges a skeleton as a whole (an element may lie outside the region). Both rules apply to outside: true shapes too (they mark where the object left). A tag has no geometry: these rules and the region-overlap rule do not apply to it, and a tag is valid wherever it appears. The order of the items carries no meaning.",
+      "uniqueItems": true
+    },
+    "annotatedRegion": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "The patch of the image that was annotated completely, as [xtl, ytl, xbr, ybr] in pixels of the full image (top-left and bottom-right corners). When present, the points in annotations are relative to (xtl, ytl), so in those coordinates the region spans 0..(xbr − xtl) and 0..(ybr − ytl), so the patch can be cut out as a training sample on its own, and nothing outside the patch was annotated: no annotation there is not evidence that nothing is there. Absent or null: the whole image was annotated. Shapes are not clipped to the patch; one that sticks out of the patch keeps its full extent (its relative coordinates may be negative) but stays inside the image. Several patches of one image are several records. The corners are edge coordinates: xtl < xbr and ytl < ybr, xbr ≤ imageWidth and ybr ≤ imageHeight (a region may end exactly at the image edge). Every shape overlaps the region at least partly: a shape wholly outside it is invalid. Overlap means part of the shape lies strictly inside the region: a non-zero shared area for rectangle, polygon, ellipse, cuboid (the outline of its corners) and mask (its box); a piece of non-zero length for a polyline; at least one point for points. Touching the region's border is not overlap. A skeleton is judged as a whole (the box around its elements; when that box has zero width or height it is a line segment, which overlaps when part of it lies strictly inside the region). If a skeleton's elements all sit at one point, that box is the point, and it overlaps when the point lies strictly inside the region. Overlap is judged on the shape with its rotation applied. Corners may be fractional pixels (valid); a mask in such a region keeps integer indices relative to the region, so its pixel grid is offset by the fraction (valid)."
+    },
+    "annotatedRegionFormat": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Exactly 'xtl,ytl,xbr,ybr (pixels, origin top-left of the full image)' whenever annotatedRegion is present; absent or null when it is not (a format value without a region makes the record invalid). A reader that does not recognise the value should not use the record.",
+      "enum": [
+        "xtl,ytl,xbr,ybr (pixels, origin top-left of the full image)",
+        null
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "completed",
+        "reviewed"
+      ],
+      "description": "How far the work has got: 'draft' while the annotator is working, 'completed' when they have finished, 'reviewed' when someone else has checked and accepted it. Who reviewed is not recorded here, so a reader cannot check it from the record."
+    },
+    "labelSetRef": {
+      "type": "string",
+      "description": "Envelope URI (w3ds://<eName>/<MetaEnvelope id>, both lower-case) of the AnnotationLabelSet record (schemaId 2b5b29e8-df36-4382-abc1-dac13e6bf4ad) the work was done with: the labels, their meaning and their attributes. It may live in any vault (the record assumes ACLs allow its use). Absent when no label set was given.",
+      "pattern": "^w3ds://@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "assignmentRef": {
+      "type": "string",
+      "description": "Envelope URI (w3ds://<eName>/<MetaEnvelope id>, both lower-case) of the AnnotationAssignment record (schemaId c71c2d2d-ba64-4cb5-9df5-c3184b3db2b0) this work was done for. It may live in any vault (the record assumes ACLs allow its use). Absent when there was no assignment. All records of one assignment carry the same labelSetRef: two records of one assignment, in any vaults, with different labelSetRef values (an absent labelSetRef counts as a different value) are invalid together, though neither is invalid on its own.",
+      "pattern": "^w3ds://@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "producedBy": {
+      "type": "string",
+      "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "eName ('@' followed by a lower-case UUID) of the platform that wrote the record, not of a person. Never equal to annotatedBy, which is a person."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the record was first written. Does not change on update. Format: RFC 3339 date-time with 'T' (or 't') between date and time and a UTC offset ('Z', 'z' or ±hh:mm), e.g. 2026-11-20T10:00:00Z. A space instead of 'T' or a leap second (seconds 60) makes the record invalid."
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the record was last written. Not earlier than createdAt. Timestamps are compared in absolute time, whatever their offsets. Format: RFC 3339 date-time with 'T' (or 't') between date and time and a UTC offset ('Z', 'z' or ±hh:mm), e.g. 2026-11-20T10:00:00Z. A space instead of 'T' or a leap second (seconds 60) makes the record invalid."
+    }
+  },
+  "required": [
+    "annotatedBy",
+    "imageRef",
+    "imageWidth",
+    "imageHeight",
+    "annotations",
+    "createdAt"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "annotatedRegion": {
+            "type": "array"
+          }
         },
-        "annotatedRegion": {
-            "type": ["array", "null"],
-            "items": {
-                "type": "number",
-                "minimum": 0
-            },
-            "minItems": 4,
-            "maxItems": 4,
-            "description": "The patch of the image that was annotated completely, as [xtl, ytl, xbr, ybr] in pixels of the full image (top-left and bottom-right corners). When present, the points in annotations are relative to (xtl, ytl), so the patch can be cut out as a training sample on its own, and nothing outside the patch was annotated: no annotation there is not evidence that nothing is there. Absent or null: the whole image was annotated. Shapes are not clipped to the patch; one that sticks out keeps its full extent and may have negative coordinates. Several patches of one image are several records."
-        },
-        "annotatedRegionFormat": {
-            "type": ["string", "null"],
-            "description": "How to read annotatedRegion, written whenever annotatedRegion is: 'xtl,ytl,xbr,ybr (pixels, origin top-left of the full image)'. A reader that does not recognise the value should not use the record."
-        },
-        "status": {
-            "type": "string",
-            "enum": ["draft", "completed", "reviewed"],
-            "description": "How far the work has got: 'draft' while the annotator is working, 'completed' when they have finished, 'reviewed' when someone else has checked and accepted it"
-        },
-        "labelSetRef": {
-            "type": "string",
-            "minLength": 1,
-            "description": "MetaEnvelope id of the label set the work was done with, when one was given: the list of labels, their meaning and their attributes. In the vault of whoever commissioned the work (usually imageOwner)."
-        },
-        "assignmentRef": {
-            "type": "string",
-            "minLength": 1,
-            "description": "MetaEnvelope id of the request this work was done for, when there was one: who asked for which images to be annotated. In the vault of whoever commissioned the work (usually imageOwner)."
-        },
-        "producedBy": {
-            "type": "string",
-            "pattern": "^@[^\\s]+$",
-            "description": "eName of the platform that wrote the record"
-        },
-        "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the record was first written. Does not change on update."
-        },
-        "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the record was last written"
+        "required": [
+          "annotatedRegion"
+        ]
+      },
+      "then": {
+        "required": [
+          "annotatedRegionFormat"
+        ],
+        "properties": {
+          "annotatedRegionFormat": {
+            "const": "xtl,ytl,xbr,ybr (pixels, origin top-left of the full image)"
+          }
         }
-    },
-    "required": [
-        "id",
-        "annotatedBy",
-        "imageRef",
-        "imageOwner",
-        "annotations",
-        "createdAt"
-    ],
-    "additionalProperties": false
+      },
+      "else": {
+        "properties": {
+          "annotatedRegionFormat": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
 }
