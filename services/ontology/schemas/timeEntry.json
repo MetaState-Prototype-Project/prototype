@@ -1,0 +1,84 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "schemaId": "03e2bd1f-a152-495e-ac59-bb51ca27ca29",
+    "title": "TimeEntry",
+    "domain": "work",
+    "type": "object",
+    "description": "One span of time a person worked on a project, kept on that person's OWN vault. A running entry has end = null until it is stopped. Corrections update the same envelope; deleting an entry removes the envelope. Which organisation and project the time is for are references only: the person's vault holds the record, the organisation reads it through the platform it grants access to.",
+    "properties": {
+        "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable identifier of this time entry, unchanged by corrections"
+        },
+        "personEName": {
+            "type": "string",
+            "description": "@-prefixed eName of the person who did the work and whose vault holds this entry"
+        },
+        "organizationEName": {
+            "type": "string",
+            "description": "@-prefixed eName of the organisation (Company) the time is reported to, if it has an eVault"
+        },
+        "projectRef": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Identifier of the project in the organisation's own project catalogue, e.g. a project code"
+        },
+        "projectName": {
+            "type": "string",
+            "description": "Human-readable project name at the time of recording, for display without a catalogue lookup"
+        },
+        "projectEName": {
+            "type": "string",
+            "description": "@-prefixed eName of the project's group eVault (Project ontology), when the project has one"
+        },
+        "workPackageRef": {
+            "type": ["string", "null"],
+            "description": "Identifier of the work package within the project, or null when the project has none"
+        },
+        "workPackageName": {
+            "type": "string",
+            "description": "Human-readable work package name at the time of recording"
+        },
+        "taskId": {
+            "type": "string",
+            "description": "Logical id of a Task this time was spent on, when the work is tracked as a Task"
+        },
+        "start": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the work began (ISO 8601 with offset)"
+        },
+        "end": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the work ended (ISO 8601 with offset); null while the entry is still running"
+        },
+        "timeZone": {
+            "type": "string",
+            "description": "IANA time zone the person worked in, e.g. Europe/Luxembourg; decides which calendar day the entry counts towards"
+        },
+        "note": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Optional free-text description of the work done"
+        },
+        "source": {
+            "type": "string",
+            "enum": ["clock", "manual", "import"],
+            "description": "How the entry was recorded: started and stopped live (clock), typed in afterwards (manual), or imported from another system (import)"
+        },
+        "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the entry was first recorded"
+        },
+        "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the entry was last changed"
+        }
+    },
+    "required": ["id", "personEName", "projectRef", "start", "end", "source", "createdAt", "updatedAt"],
+    "additionalProperties": false
+}
