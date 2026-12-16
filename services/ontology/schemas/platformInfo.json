@@ -1,0 +1,57 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "18a83870-04cf-4694-817a-edf037d7b256",
+  "title": "PlatformInfo",
+  "domain": "storage",
+  "description": "One document a platform publishes about itself, in its OWN platform eVault: a page for the people who use it, for the platform directory, for AI agents and automation that integrate with it, or describing which ontologies it reads and writes and how. One record per document; the platform rewrites it whenever the document changes. Each record is judged on its own; the ontology has no rule across records. A platform normally keeps one record per title, but two records with the same title or audience, two records with identical content, and a newer record with an earlier updatedAt than an older one are all valid. The body is in `content`, as Markdown text, inline. The record has the four required fields below and may carry an `id`; any other field makes it invalid. The record is prose about the platform; it is not the source of the platform's identity or of its released versions.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Optional identifier the writer gave the document, unchanged across rewrites"
+    },
+    "title": {
+      "type": "string",
+      "pattern": "^[^\\s​‌‍⁠﻿](?:[^\\n\\r\\u000b\\u000c\\u0085\\u2028\\u2029]*[^\\s​‌‍⁠﻿])?(?![\\s\\S])",
+      "description": "The document's title, e.g. 'Getting started', 'Ontology: Workgroup'. One line with no leading or trailing whitespace or zero-width character (U+200B, U+200C, U+200D, U+2060, U+FEFF), and at least one character; an empty, whitespace-only, padded (including with zero-width characters) or multi-line title is invalid. Titles need not be unique (a platform normally reuses one title per document so that a rewrite replaces it)."
+    },
+    "audience": {
+      "type": "string",
+      "enum": [
+        "user",
+        "marketplace",
+        "agents",
+        "ontology-spec"
+      ],
+      "description": "Who the document is for: 'user' — the platform's own users; 'marketplace' — the platform directory and other platforms deciding whether to link; 'agents' — AI agents and automation integrating with the platform's data; 'ontology-spec' — integrators reading which ontologies the platform reads and writes, and how"
+    },
+    "content": {
+      "type": "string",
+      "allOf": [
+        {
+          "pattern": "[^\\s​‌‍⁠﻿]"
+        },
+        {
+          "not": {
+            "pattern": "^w3ds://"
+          }
+        }
+      ],
+      "description": "The document itself, as Markdown text. Holds at least one character that is not whitespace or a zero-width character (U+200B, U+200C, U+200D, U+2060, U+FEFF). Always the body itself, never a reference to it: a value that starts with 'w3ds://' is invalid."
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the document was last published, as an RFC 3339 date-time with a timezone: date and time joined by 'T' (lower-case t and z are accepted; a space instead of T is invalid), seconds 00 to 59 (a leap second 60 is invalid), fractional seconds allowed, and an offset (+02:00, -00:00) or Z. A date-only value, a value without a timezone, an epoch number or an impossible date is invalid. A time later than 5 minutes after the moment the record is stored is invalid (it cannot be in the future); an earlier one is valid.",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\d[Tt]([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d+)?([Zz]|[+-]([01]\\d|2[0-3]):[0-5]\\d)(?![\\s\\S])"
+    }
+  },
+  "required": [
+    "title",
+    "audience",
+    "content",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
