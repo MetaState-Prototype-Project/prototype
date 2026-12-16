@@ -61,8 +61,8 @@
             "properties": {
                 "mode": {
                     "type": "string",
-                    "enum": ["egress", "client"],
-                    "description": "Recorded server-side by the SFU, or by a participant's client"
+                    "enum": ["egress", "client", "dictaphone"],
+                    "description": "Recorded server-side by the SFU, by a participant's client, or by one device's microphone in a room (`dictaphone`)"
                 },
                 "mediaUri": {
                     "type": "string",
@@ -72,6 +72,20 @@
                     "type": "array",
                     "items": { "type": "string" },
                     "description": "w3ds:// file URIs, when the composite was split into parts"
+                },
+                "segments": {
+                    "type": "array",
+                    "description": "The composite's pieces with their absolute UTC start and length, so a moment of the call can be found in the media without counting through gaps",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "uri": { "type": "string", "description": "w3ds:// file URI of this piece" },
+                            "startedAt": { "type": "string", "format": "date-time", "description": "Absolute UTC moment the piece's first frame was captured" },
+                            "durationSec": { "type": "number", "minimum": 0, "description": "Length of the piece in seconds, probed from the file" }
+                        },
+                        "required": ["uri", "startedAt", "durationSec"],
+                        "additionalProperties": false
+                    }
                 },
                 "mediaIsVideo": {
                     "type": "boolean",
@@ -85,7 +99,8 @@
                         "properties": {
                             "eName": { "type": "string" },
                             "uri": { "type": "string" },
-                            "mime": { "type": "string" }
+                            "mime": { "type": "string" },
+                            "offsetSec": { "type": "number", "description": "Where this track starts on the composite's clock, in seconds" }
                         },
                         "required": ["eName", "uri"],
                         "additionalProperties": false
@@ -97,7 +112,7 @@
                 },
                 "transcriptStatus": {
                     "type": "string",
-                    "enum": ["pending", "done", "error", "skipped", "none"]
+                    "enum": ["pending", "done", "error", "skipped", "none", "no_speech"]
                 },
                 "analysisStatus": {
                     "type": "string",
