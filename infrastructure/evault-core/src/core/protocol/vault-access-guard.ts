@@ -12,6 +12,7 @@ import {
 import { verifyRegistryToken } from "../auth/registry-token";
 import type { DbService } from "../db/db.service";
 import type { MetaEnvelope } from "../db/types";
+import { ProductPolicy } from "../product/product-policy";
 import { timed } from "../utils/timing";
 
 export type VaultContext = YogaInitialContext & {
@@ -38,6 +39,8 @@ const JWKS_FETCH_TIMEOUT_MS = 5000;
 const PLATFORM_PROFILE_ONTOLOGY = "550e8400-e29b-41d4-a716-446655440000";
 
 export class VaultAccessGuard {
+    private productPolicy: ProductPolicy;
+
     /**
      * @param conditionEvaluator - Resolves Resource Link Ontology conditions.
      *   Without one, any record whose policy carries conditions is decided
@@ -48,7 +51,9 @@ export class VaultAccessGuard {
         private db: DbService,
         private conditionEvaluator?: ConditionEvaluator,
         private groupResolver?: GroupResolver,
-    ) {}
+    ) {
+        this.productPolicy = new ProductPolicy(db, groupResolver);
+    }
 
     /** The collaborators policy evaluation may call out to. */
     private get aclDeps() {
@@ -414,6 +419,26 @@ export class VaultAccessGuard {
             await timed("guard.validateAuthentication", () =>
                 this.validateAuthentication(context, isStoreOperation),
             );
+
+            const product = await this.productPolicy.authorize(
+                action,
+                args,
+                context.eName,
+                this.principalFor(context),
+                Boolean(context.tokenPayload),
+            );
+            if (product.decided) {
+                return this.filterACL(await resolver(parent, args, context));
+            }
+            for (const check of product.aclChecks) {
+                const { hasAccess } = await this.checkAccess(
+                    check.id,
+                    context,
+                    check.action,
+                    true,
+                );
+                if (!hasAccess) throw new Error("Access denied");
+            }
 
             // For operations that don't require a specific meta envelope ID (bulk queries)
             if (!args.id && !args.envelopeId) {

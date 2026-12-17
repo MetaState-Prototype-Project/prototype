@@ -51,12 +51,12 @@
     },
     "authorization": {
       "type": "object",
-      "description": "The wallet signature, by whoever set or last changed `owner`, `editors` or `isOpen`: the creator for the first version, then the current owner, or the claimant while `isOpen` is true. Required on every version that changes one of those three. It covers only those three fields, so an editor changing the name or description neither needs it nor invalidates it. The signed string is `w3ds-product/v1`, a line break, then the JSON (keys sorted at every level, no spaces) of `{ontology, productEName, recordId, sha256, signedAt, signer}`: the schemaId of this ontology, the eName of the product's eVault, this record's `id`, the hex SHA-256 of the canonical JSON of `{editors, isOpen, owner}` as in this record (`editors` absent counts as `[]`, `isOpen` absent as `false`), `signedAt`, and the signer's eName. The `w3ds-` prefix keeps a verifier of logins from accepting it, and the signature from being replayed as one.",
+      "description": "The wallet signature, by whoever set or last changed `owner`, `editors` or `isOpen`: the creator for the first version, then the current owner, or the claimant while `isOpen` is true. Required on every version that changes one of those three. It covers only those three fields, so an editor changing the name or description neither needs it nor invalidates it. The signed string is `w3ds-product/v1`, a line break, then the JSON (keys sorted at every level, no spaces) of `{ontology, productEName, recordId, sha256, signedAt, signer}`: the schemaId of this ontology, the eName of the product's eVault, this record's `id`, the hex SHA-256 of the canonical JSON of `{editors, isOpen, owner}` as in this record (`editors` absent counts as `[]`, `isOpen` absent as `false`), `signedAt`, and the signer's eName. The `w3ds-` prefix keeps a verifier of logins from accepting it, and the signature from being replayed as one. A product owned by a company cannot be signed by the company itself, so a delegate signs for it: `signedPayload` is then the `w3ds-sign/v1` payload of company delegation (`@metastate-foundation/delegation`) with `onBehalfOf` the company, `signer` the delegate, `scope` `ontology:` followed by this ontology's schemaId, `session` this record's `id`, `issuedAt` equal to `signedAt`, and `documentHash` the hex SHA-256 of the string described above built with the delegate as signer. The delegation must be live and cover that scope, and the signature then counts as the company's.",
       "properties": {
         "signerEName": {
           "type": "string",
           "pattern": "^@[^\\s]+$",
-          "description": "eName of the signer."
+          "description": "eName of the signer: the owner, or for a company-owned product the delegate who signed for it."
         },
         "signedPayload": {
           "type": "string",

@@ -52,6 +52,9 @@ export class GroupMembershipService implements GroupResolver {
     async membersOf(group: EName): Promise<EName[]> {
         if (!isEName(group)) return [];
 
+        const product = await this.productParties(group);
+        if (product) return product;
+
         // A group record is found either by living in the group's own vault or
         // by naming the group in its `ename` field.
         const result = await this.db.runQuery(
@@ -96,6 +99,28 @@ export class GroupMembershipService implements GroupResolver {
             enames.add(resolved);
         }
         return [...enames];
+    }
+
+    /**
+     * A product eVault's members are the owner and editors its pinned manifest
+     * names, and nobody else: other records naming it do not add members.
+     * Null when the eName is not a product eVault.
+     */
+    private async productParties(eName: EName): Promise<EName[] | null> {
+        const result = await this.db.runQuery(
+            `
+            MATCH (u:User { eName: $eName, vaultType: "product" })
+            MATCH (m:MetaEnvelope { id: u.manifestId, eName: $eName })-[:LINKS_TO]->(e:Envelope)
+            WHERE e.ontology IN ["owner", "editors"]
+            RETURN collect({ value: e.value, valueType: e.valueType }) AS entries
+            `,
+            { eName },
+        );
+        const raw: string[] = [];
+        for (const entry of result.records[0]?.get("entries") ?? []) {
+            collectEntries(entry, raw);
+        }
+        return raw.length > 0 ? [...new Set(raw.filter(isEName))] : null;
     }
 
     /**

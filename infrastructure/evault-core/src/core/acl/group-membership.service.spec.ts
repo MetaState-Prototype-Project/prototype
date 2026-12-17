@@ -240,7 +240,9 @@ describe("GroupMembershipService", () => {
 
                 const runQuery = vi.spyOn(db, "runQuery");
                 expect(await groups.membersOf(group)).toEqual(["@olivia"]);
-                const [query, params] = runQuery.mock.calls[0];
+                const [query, params] = runQuery.mock.calls.find(
+                    ([, p]) => p && "ontologies" in p,
+                )!;
                 runQuery.mockRestore();
 
                 const explain = await session.run(`EXPLAIN ${query}`, params);

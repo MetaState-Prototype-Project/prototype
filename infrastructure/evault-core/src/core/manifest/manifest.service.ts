@@ -10,6 +10,8 @@ export const GROUP_ONTOLOGY = "550e8400-e29b-41d4-a716-446655440003";
 export const LEGACY_GROUP_MANIFEST_ONTOLOGY =
     "a8bfb7cf-3200-4b25-9ea9-ee41100f212e";
 export const COMPANY_ONTOLOGY = "0f9a3cb8-4a9f-4b5f-a1fa-3a4c2eb1f402";
+/** The id in services/ontology/schemas/product.json. */
+export const PRODUCT_ONTOLOGY = "49b605fc-a09a-472c-ab93-5bf093bf6a18";
 
 /**
  * Which records may be a manifest, by the vault's type, in order of preference.
@@ -26,6 +28,7 @@ export const MANIFEST_CANDIDATES: Record<
         { ontology: LEGACY_GROUP_MANIFEST_ONTOLOGY, shape: "any" },
     ],
     company: [{ ontology: COMPANY_ONTOLOGY, shape: "any" }],
+    product: [{ ontology: PRODUCT_ONTOLOGY, shape: "any" }],
 };
 
 /**
@@ -56,7 +59,7 @@ export type ResolvedManifest = {
 
 /**
  * Resolves the manifest of an eVault: the record that says who the vault
- * belongs to (a UserProfile, GroupManifest or Company).
+ * belongs to (a UserProfile, GroupManifest, Company or Product).
  *
  * The manifest is pinned lazily, the first time it is asked for. The vault's
  * type is decided first, then the earliest record of that type's ontology
@@ -109,8 +112,8 @@ export class ManifestService {
 
     /**
      * A company names itself in a Company record. A group vault is keyless and
-     * holds a Chat or GroupManifest naming itself. Anything else is a user,
-     * keyed or not.
+     * holds a Chat or GroupManifest naming itself; a product vault is keyless
+     * and holds a Product naming itself. Anything else is a user, keyed or not.
      */
     async inferType(eName: string): Promise<VaultType> {
         const result = await this.db.runQuery(
@@ -125,11 +128,15 @@ export class ManifestService {
             OPTIONAL MATCH (g:MetaEnvelope { eName: $eName })-[:LINKS_TO]->(gn:Envelope)
             WHERE g.ontology IN $groupOntologies
               AND gn.ontology IN $enameFields AND gn.value = $eName
-            RETURN keyless, isCompany, count(g) > 0 AS hasGroupRecord
+            WITH keyless, isCompany, count(g) > 0 AS hasGroupRecord
+            OPTIONAL MATCH (p:MetaEnvelope { eName: $eName, ontology: $product })-[:LINKS_TO]->(pn:Envelope)
+            WHERE pn.ontology IN $enameFields AND pn.value = $eName
+            RETURN keyless, isCompany, hasGroupRecord, count(p) > 0 AS hasProductRecord
             `,
             {
                 eName,
                 company: COMPANY_ONTOLOGY,
+                product: PRODUCT_ONTOLOGY,
                 groupOntologies: [
                     GROUP_ONTOLOGY,
                     LEGACY_GROUP_MANIFEST_ONTOLOGY,
@@ -142,6 +149,9 @@ export class ManifestService {
         if (record.get("isCompany")) return "company";
         if (record.get("keyless") && record.get("hasGroupRecord")) {
             return "group";
+        }
+        if (record.get("keyless") && record.get("hasProductRecord")) {
+            return "product";
         }
         return "user";
     }
