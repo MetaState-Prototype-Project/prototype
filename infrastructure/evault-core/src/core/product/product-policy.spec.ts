@@ -13,7 +13,11 @@ import {
     ManifestService,
     PRODUCT_ONTOLOGY,
 } from "../manifest/manifest.service";
-import { productSignedPayload } from "./product-policy";
+import {
+    buildDelegatedSignPayload,
+    parseDelegatedSignPayload,
+} from "@metastate-foundation/delegation";
+import { productDelegatedPayload, productSignedPayload } from "./product-policy";
 
 // A signature is valid here iff it is `signed-by:<signer>`. Real verification
 // is signature-validator's job and is tested there.
@@ -23,6 +27,33 @@ vi.mock("signature-validator", () => ({
     }),
 }));
 
+// The delegation chain is the delegation package's job and is tested there.
+// Here a delegated signature is valid iff its signature is `delegated:<signer>`,
+// unless the delegation relied on is called "revoked".
+vi.mock("./delegation-verifier", async () => {
+    const { parseDelegatedSignPayload: parse } = await import(
+        "@metastate-foundation/delegation"
+    );
+    return {
+        verifyCompanySignature: async ({
+            payload,
+            signature,
+        }: Record<string, string>) => {
+            const fields = parse(payload);
+            if (!fields) return { valid: false, error: "invalid_payload" };
+            if (fields.delegationId === "revoked") {
+                return { valid: false, error: "chain_invalid", detail: "REVOKED" };
+            }
+            return signature === `delegated:${fields.signer}`
+                ? { valid: true, companyEName: fields.onBehalfOf }
+                : { valid: false, error: "bad_signature" };
+        },
+    };
+});
+
+const COMPANY = "@acme";
+const OTHER_COMPANY = "@other-company";
+const DELEGATE = "@delegate";
 const OWNER = "@owner";
 const EDITOR = "@editor";
 const STRANGER = "@stranger";
@@ -537,6 +568,196 @@ describe("product eVaults", () => {
 
         it("the owner's signature from before it was opened cannot close it again", async () => {
             await expect(updateManifest(STRANGER, original)).rejects.toThrow(/not newer/);
+        });
+    });
+
+    describe("owned by a company", () => {
+        function delegated(
+            record: Record<string, unknown>,
+            over: {
+                company?: string;
+                delegationId?: string;
+                signature?: string;
+                recordId?: string;
+            } = {},
+        ) {
+            clock += 60_000;
+            const signedAt = new Date(clock).toISOString();
+            return {
+                ...record,
+                authorization: {
+                    signerEName: DELEGATE,
+                    signedAt,
+                    signature: over.signature ?? `delegated:${DELEGATE}`,
+                    signedPayload: productDelegatedPayload({
+                        eName: vault,
+                        recordId: over.recordId ?? manifestId,
+                        record,
+                        company: over.company ?? COMPANY,
+                        delegate: DELEGATE,
+                        delegationId: over.delegationId ?? "del-1",
+                        signedAt,
+                    }),
+                },
+            };
+        }
+
+        const owned = (over: Record<string, unknown> = {}) =>
+            product({ owner: COMPANY, editors: [EDITOR], ...over });
+
+        const birthBy = (record: Record<string, unknown>) =>
+            bulk(
+                [{ id: manifestId, ontology: PRODUCT_ONTOLOGY, payload: record, acl: ["*"] }],
+                as(DELEGATE),
+            );
+
+        it("a delegate of the company can create the product for it", async () => {
+            await birthBy(delegated(owned()));
+            const resolved = await manifests.resolve(vault);
+            expect(resolved.type).toBe("product");
+            expect(resolved.manifest?.parsed.owner).toBe(COMPANY);
+        });
+
+        it("a revoked delegation does not count", async () => {
+            await expect(
+                birthBy(delegated(owned(), { delegationId: "revoked" })),
+            ).rejects.toThrow(/REVOKED/);
+        });
+
+        it("a delegate of another company cannot create it for this one", async () => {
+            await expect(
+                birthBy(delegated(owned(), { company: OTHER_COMPANY })),
+            ).rejects.toThrow(/signed by the owner/);
+        });
+
+        it("the delegate signing for themselves does not make the company owner", async () => {
+            await expect(
+                birthBy(signed(owned(), DELEGATE)),
+            ).rejects.toThrow(/signed by the owner/);
+        });
+
+        it("a delegated signature that does not verify is refused", async () => {
+            await expect(
+                birthBy(delegated(owned(), { signature: "forged" })),
+            ).rejects.toThrow(/not valid \(bad_signature\)/);
+        });
+
+        describe("the signed payload must say exactly what the record says", () => {
+            const tamper = (
+                record: Record<string, unknown>,
+                change: (f: ReturnType<typeof parseDelegatedSignPayload>) => Record<string, string>,
+            ) => {
+                const good = delegated(record);
+                const fields = parseDelegatedSignPayload(
+                    good.authorization.signedPayload,
+                )!;
+                return {
+                    ...good,
+                    authorization: {
+                        ...good.authorization,
+                        signedPayload: buildDelegatedSignPayload({
+                            ...fields,
+                            ...change(fields),
+                        }),
+                    },
+                };
+            };
+
+            it.each([
+                ["another scope", () => ({ scope: "@acme:invoices" })],
+                ["another hash", () => ({ documentHash: "00".repeat(32) })],
+                ["another session", () => ({ session: "something-else" })],
+                ["another time", () => ({ issuedAt: "2020-01-01T00:00:00.000Z" })],
+            ])("%s is refused", async (_, change) => {
+                await expect(birthBy(tamper(owned(), change))).rejects.toThrow(
+                    /does not match the record/,
+                );
+            });
+
+            it("a signature for other control fields is refused", async () => {
+                const record = delegated(owned({ editors: [] }));
+                await expect(
+                    birthBy({ ...record, editors: [EDITOR, STRANGER] }),
+                ).rejects.toThrow(/does not match the record/);
+            });
+
+            it("a signature for another record id is refused", async () => {
+                await expect(
+                    birthBy(delegated(owned(), { recordId: uuid() })),
+                ).rejects.toThrow(/does not match the record/);
+            });
+        });
+
+        describe("once it exists", () => {
+            beforeEach(async () => {
+                await birthBy(delegated(owned()));
+            });
+
+            it("a delegate can change the editors", async () => {
+                await updateManifest(
+                    DELEGATE,
+                    delegated(owned({ editors: [STRANGER] })),
+                );
+                expect((await create(STRANGER)).id).toBeDefined();
+            });
+
+            it("a delegate can hand it to a person", async () => {
+                await updateManifest(
+                    DELEGATE,
+                    delegated(owned({ owner: OWNER, editors: [] })),
+                );
+                await updateManifest(
+                    OWNER,
+                    signed(product({ owner: OWNER, editors: [EDITOR] }), OWNER),
+                );
+                expect((await read(manifestId))?.owner).toBe(OWNER);
+            });
+
+            it("an editor still cannot change who owns it", async () => {
+                await expect(
+                    updateManifest(EDITOR, signed(owned({ owner: EDITOR }), EDITOR)),
+                ).rejects.toThrow(/current owner's signature/);
+            });
+
+            it("a delegate of another company cannot change it", async () => {
+                await expect(
+                    updateManifest(
+                        DELEGATE,
+                        delegated(owned({ editors: [] }), { company: OTHER_COMPANY }),
+                    ),
+                ).rejects.toThrow(/current owner's signature/);
+            });
+
+            it("an old delegated signature cannot be replayed", async () => {
+                const first = delegated(owned({ editors: [STRANGER] }));
+                await updateManifest(DELEGATE, first);
+                await updateManifest(DELEGATE, delegated(owned({ editors: [] })));
+                await expect(updateManifest(DELEGATE, first)).rejects.toThrow(
+                    /not newer/,
+                );
+            });
+
+            it("a company can open its product, and a finder can then claim it", async () => {
+                await updateManifest(DELEGATE, delegated(owned({ isOpen: true })));
+                await updateManifest(
+                    FINDER,
+                    signed(product({ owner: FINDER, editors: [], isOpen: false }), FINDER),
+                );
+                expect((await read(manifestId))?.owner).toBe(FINDER);
+            });
+        });
+
+        it("a company can claim an open person-owned product", async () => {
+            await birth(signed(product(), OWNER));
+            await updateManifest(OWNER, signed(product({ isOpen: true }), OWNER));
+            await updateManifest(
+                DELEGATE,
+                delegated(owned({ editors: [], isOpen: false })),
+            );
+            expect((await read(manifestId))).toMatchObject({
+                owner: COMPANY,
+                isOpen: false,
+            });
         });
     });
 

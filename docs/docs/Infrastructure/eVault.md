@@ -651,6 +651,8 @@ A `product` eVault belongs to a physical thing. It has no key of its own, and it
 
 - "Owner" and "editor" are matched against the request's party (the `X-ON-BEHALF-OF` user, else the calling platform), directly or as a member of a listed group. A platform token is required for every write.
 - The signed string is defined in the description of the Product schema's `authorization` field. eVault Core recomputes it and verifies the signature against the signer's keys.
+- **A company can own a product.** Companies have no key, so a delegate signs for them: `authorization.signedPayload` is then a [`w3ds-sign/v1`](/docs/Post%20Platform%20Guide/signing-for-a-company) payload with scope `ontology:49b605fc-a09a-472c-ab93-5bf093bf6a18`, and eVault Core checks the company's board and delegation chain with `verifyDelegatedSignature` before the signature counts as the company's. Give the company's directors or staff a role or delegation with that scope. For this check Core asks the Registry for a platform token of its own; the caller's token is never forwarded.
+- A company cannot be the party of a request, so while a company owns a product nobody can delete its manifest, and its access can be changed only together with a delegated, signed change of `owner`, `editors` or `isOpen`. Hand the product to a person first if the manifest has to go.
 - The manifest is changed with `updateMetaEnvelope` only; rollback and `updateEnvelopeValue` are refused for it.
 - A product's eName used as a party in any `_acl` resolves to its current owner and editors.
 - Reads are unchanged.

@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
 import { createGraphQLError } from "graphql-yoga";
+import {
+    buildDelegatedSignPayload,
+    parseDelegatedSignPayload,
+    SIGN_PAYLOAD_PREFIX,
+} from "@metastate-foundation/delegation";
 import { verifySignature } from "signature-validator";
 import {
     type GroupResolver,
@@ -8,6 +13,7 @@ import {
     type Principal,
 } from "../acl";
 import type { DbService } from "../db/db.service";
+import { verifyCompanySignature } from "./delegation-verifier";
 import {
     ManifestService,
     PRODUCT_ONTOLOGY,
@@ -98,6 +104,42 @@ export function productSignedPayload(
     })}`;
 }
 
+/**
+ * What a delegate signs to act for a company that owns a product: a standard
+ * `w3ds-sign/v1` payload whose scope is the Product ontology and whose
+ * `documentHash` is the hash of the direct form (`productSignedPayload` with
+ * the delegate as signer), so one signature covers exactly one control state.
+ */
+export function productDelegatedPayload(input: {
+    eName: string;
+    recordId: string;
+    record: Payload;
+    company: string;
+    delegate: string;
+    delegationId: string;
+    signedAt: string;
+}): string {
+    const direct = productSignedPayload(
+        input.eName,
+        input.recordId,
+        input.record,
+        input.delegate,
+        input.signedAt,
+    );
+    return buildDelegatedSignPayload({
+        onBehalfOf: input.company,
+        signer: input.delegate,
+        scope: `ontology:${PRODUCT_ONTOLOGY}`,
+        delegationId: input.delegationId,
+        documentHash: createHash("sha256").update(direct, "utf8").digest("hex"),
+        session: input.recordId,
+        issuedAt: input.signedAt,
+    });
+}
+
+/** Who a verified `authorization` speaks for, and who actually signed. */
+type Signature = { party: string; actor: string };
+
 function namesItself(record: Payload, eName: string): boolean {
     return record.eName === eName || record.ename === eName;
 }
@@ -151,6 +193,7 @@ export class ProductPolicy {
     constructor(
         private db: DbService,
         private groups?: GroupResolver,
+        private verifyDelegate = verifyCompanySignature,
     ) {
         this.manifests = new ManifestService(db);
     }
@@ -315,8 +358,8 @@ export class ProductPolicy {
         }
 
         const payload = target.input?.payload ?? {};
-        const signer = await this.verifiedSigner(eName, target.id, payload);
-        if (signer !== payload.owner) {
+        const { party } = await this.verifiedSigner(eName, target.id, payload);
+        if (party !== payload.owner) {
             deny("A Product manifest must be signed by the owner it names");
         }
     }
@@ -413,7 +456,11 @@ export class ProductPolicy {
             return;
         }
 
-        const signer = await this.verifiedSigner(eName, manifest.id, next);
+        const { party, actor } = await this.verifiedSigner(
+            eName,
+            manifest.id,
+            next,
+        );
         const previous = (current.authorization ?? {}) as { signedAt?: string };
         const signedAt = (next.authorization as { signedAt: string }).signedAt;
         if (
@@ -423,27 +470,31 @@ export class ProductPolicy {
             deny("The signature is not newer than the one on the current version");
         }
 
-        const byOwner = signer === current.owner;
+        const byOwner = party === current.owner;
         const isClaim =
             current.isOpen === true &&
-            signer === next.owner &&
+            party === next.owner &&
             (next.isOpen ?? false) === false;
         if (!byOwner && !isClaim) {
             deny(
                 "owner, editors and isOpen change only with the current owner's signature, or by claiming an open product",
             );
         }
-        if (accessChanges && !isOwner && principal.ename !== signer) {
+        if (accessChanges && !isOwner && principal.ename !== actor) {
             deny("Only the owner may change who can access the Product manifest");
         }
     }
 
-    /** Checks a record's `authorization` against its own content and returns the signer. */
+    /**
+     * Checks a record's `authorization` against its own content. A direct
+     * signature speaks for its signer; a delegated one speaks for the company
+     * the signer was delegated by.
+     */
     private async verifiedSigner(
         eName: string,
         recordId: string,
         record: Payload,
-    ): Promise<string> {
+    ): Promise<Signature> {
         const auth = record.authorization as Record<string, unknown> | undefined;
         const { signerEName, signedPayload, signature, signedAt } = auth ?? {};
         if (
@@ -457,6 +508,14 @@ export class ProductPolicy {
         const at = Date.parse(signedAt);
         if (Number.isNaN(at) || at > Date.now() + MAX_CLOCK_SKEW_MS) {
             deny("`authorization.signedAt` is not a valid past time");
+        }
+        if (signedPayload.startsWith(SIGN_PAYLOAD_PREFIX)) {
+            return this.verifiedDelegate(
+                eName,
+                recordId,
+                record,
+                { signerEName, signedPayload, signature, signedAt },
+            );
         }
         if (
             signedPayload !==
@@ -475,7 +534,44 @@ export class ProductPolicy {
             registryBaseUrl,
         });
         if (!result.valid) deny("The signature could not be verified");
-        return signerEName;
+        return { party: signerEName, actor: signerEName };
+    }
+
+    private async verifiedDelegate(
+        eName: string,
+        recordId: string,
+        record: Payload,
+        auth: {
+            signerEName: string;
+            signedPayload: string;
+            signature: string;
+            signedAt: string;
+        },
+    ): Promise<Signature> {
+        const fields = parseDelegatedSignPayload(auth.signedPayload);
+        if (!fields) deny("`authorization.signedPayload` is not a valid delegated payload");
+        const expected = productDelegatedPayload({
+            eName,
+            recordId,
+            record,
+            company: fields.onBehalfOf,
+            delegate: auth.signerEName,
+            delegationId: fields.delegationId,
+            signedAt: auth.signedAt,
+        });
+        if (auth.signedPayload !== expected) {
+            deny("`authorization.signedPayload` does not match the record");
+        }
+        const result = await this.verifyDelegate({
+            payload: auth.signedPayload,
+            signature: auth.signature,
+        });
+        if (!result.valid || !result.companyEName) {
+            deny(
+                `The delegated signature is not valid (${result.error ?? "unknown"}${result.detail ? `: ${result.detail}` : ""})`,
+            );
+        }
+        return { party: result.companyEName, actor: auth.signerEName };
     }
 
     /** Whether the principal is one of the parties, directly or as a group member. */
