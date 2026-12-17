@@ -1,0 +1,77 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "6428154a-d22b-44a2-b9c4-4dceef312d3b",
+  "title": "Translation",
+  "domain": "community",
+  "type": "object",
+  "description": "What a person says some of another record's words are in another language. One record per (subject, language), on the SAME vault as the subject and with the subject's audience. MACHINE TRANSLATIONS ARE NOT WRITTEN HERE: anybody can make one again from the original, so storing it would only add a copy that goes stale; a correction made by a person cannot be made again, and that is what this record keeps. EACH ENTRY CARRIES THE ORIGINAL IT TRANSLATES, word for word, and applies wherever the subject, or a record that belongs to it (its programme items, its registration form), still says exactly that. When the original is reworded the entry no longer matches and must not be shown; it is kept so that whoever corrects the translation can see what they had. A reader that finds no matching entry shows the original or translates by its own means. The language of the subject itself is the subject's own `inLanguage`.",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "subjectUri": {
+      "type": "string",
+      "pattern": "^w3ds://envelope\\?id=@[0-9a-fA-F-]{36}/[0-9a-zA-Z-]+$",
+      "description": "The record whose words these are."
+    },
+    "inLanguage": {
+      "type": "string",
+      "minLength": 2,
+      "description": "The language of the translations, BCP 47."
+    },
+    "sourceLanguage": {
+      "type": "string",
+      "minLength": 2,
+      "description": "The language of the originals, BCP 47, when known."
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "text"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The original, verbatim: a title, or one paragraph of Markdown."
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The same in `inLanguage`, with the same Markdown."
+          },
+          "translatedBy": {
+            "type": "string",
+            "pattern": "^@[^\\s]+$",
+            "description": "eName of the person whose translation this is."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "id",
+    "subjectUri",
+    "inLanguage",
+    "entries",
+    "createdAt",
+    "updatedAt"
+  ]
+}
