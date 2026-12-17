@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "c0e0cf74-f335-4fbd-a8cd-ec059bbf7a74",
+  "title": "AddressBookEntry",
+  "type": "object",
+  "description": "One person's own name for another person, private to whoever gave it. Stored on the vault of the person who gives the name, readable by them only. At most one per (vault, person). A reader shows `name` to the vault's owner and to nobody else. No entry means the owner has given no name of their own, and the person's own display name applies.",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Body id"
+    },
+    "person": {
+      "type": "string",
+      "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "eName of the person being named"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What the owner calls that person. Never empty: a name taken away deletes the entry"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the owner first named the person"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the name last changed. Should two entries name one person, the later one holds"
+    }
+  },
+  "required": [
+    "id",
+    "person",
+    "name",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false
+}
