@@ -132,7 +132,7 @@ export async function registerHttpRoutes(
                             },
                             type: {
                                 type: ["string", "null"],
-                                enum: ["user", "group", "company", null],
+                                enum: ["user", "group", "company", "product", null],
                             },
                             manifest: {
                                 type: ["object", "null"],

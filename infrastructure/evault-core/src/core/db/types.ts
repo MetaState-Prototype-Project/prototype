@@ -217,7 +217,7 @@ export type FindMetaEnvelopesPaginatedOptions = {
 };
 
 /** What kind of subject an eVault belongs to. */
-export type VaultType = "user" | "group" | "company";
+export type VaultType = "user" | "group" | "company" | "product";
 
 /** An eVault's type and pinned manifest, kept on its per-eName node. */
 export type VaultConfig = {

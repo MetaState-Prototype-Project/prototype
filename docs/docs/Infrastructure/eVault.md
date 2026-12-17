@@ -617,7 +617,7 @@ X-ENAME: @user-a.w3id
 - `w3id`: The W3ID (eName) from the request.
 - `evaultId`: The eVault instance identifier (when configured via `EVAULT_ID`). Matches the `evault` value registered with the Registry.
 - `keyBindingCertificates`: JWTs binding the eName to public keys.
-- `type`: `user`, `group` or `company`, or `null` when nothing is known yet.
+- `type`: `user`, `group`, `company` or `product`, or `null` when nothing is known yet.
 - `manifest`: The record describing who the eVault belongs to, or `null` if there is none yet. Always public via `/whois`, whatever its ACL; GraphQL reads still follow the ACL.
 
 #### eVault manifests
@@ -628,10 +628,32 @@ The type is decided first, then the manifest is the **earliest** record of that 
 |------|---------------|-------------------|
 | `company` | a Company record names the vault | Company (`0f9a3cb8-4a9f-4b5f-a1fa-3a4c2eb1f402`) |
 | `group` | the vault is keyless and a Chat or GroupManifest names it | GroupManifest (`550e8400-e29b-41d4-a716-446655440003`, shared with Chat: only records with `members` and `owner` count; legacy `a8bfb7cf-3200-4b25-9ea9-ee41100f212e` as fallback) |
+| `product` | the vault is keyless, is not a group, and a Product record names it | Product (`49b605fc-a09a-472c-ab93-5bf093bf6a18`) |
 | `user` | otherwise, keyed or keyless | UserProfile (`550e8400-e29b-41d4-a716-446655440000`) |
 
 - Pinned lazily on the first `/whois`, stored on the eVault's Neo4j `User` node (`vaultType`, `manifestId`), and never changed afterwards. If the pinned record is deleted, the next `/whois` re-resolves it.
 - A group with only a Chat gets a GroupManifest built from it once (name, members, admins including `adminIds`; owner defaults to the group's eName).
+
+#### Product eVaults
+
+A `product` eVault belongs to a physical thing. It has no key of its own, and its manifest says who controls it: an `owner`, a list of `editors` and an `isOpen` flag. eVault Core enforces the following on every mutation, on top of each record's `_acl`:
+
+| Action | Who |
+|--------|-----|
+| Make an empty keyless eVault a product | a Product record naming the eVault, under a client-chosen id, as the eVault's first record, signed by the `owner` it names |
+| Add a record | owner, editors; anyone while `isOpen` |
+| Change or delete a record | owner, editors, if the record's `_acl` also allows it |
+| Change the manifest's descriptive fields (`name`) | owner, editors; anyone while `isOpen` |
+| Change `owner`, `editors` or `isOpen` | a new `authorization` signed by the current owner, with a `signedAt` later than the current one |
+| Claim the product | while `isOpen`: a new `authorization` signed by the claimant, making them `owner` and setting `isOpen` to `false` |
+| Change the manifest's `_acl` | owner |
+| Delete the manifest | owner |
+
+- "Owner" and "editor" are matched against the request's party (the `X-ON-BEHALF-OF` user, else the calling platform), directly or as a member of a listed group. A platform token is required for every write.
+- The signed string is defined in the description of the Product schema's `authorization` field. eVault Core recomputes it and verifies the signature against the signer's keys.
+- The manifest is changed with `updateMetaEnvelope` only; rollback and `updateEnvelopeValue` are refused for it.
+- A product's eName used as a party in any `_acl` resolves to its current owner and editors.
+- Reads are unchanged.
 
 **Example**:
 ```bash
