@@ -263,6 +263,17 @@
       "description": "The event this one is a part of, as w3ds://envelope?id=@<vault>/<metaEnvelopeId> — the same form Relation.object and Event.location.placeUri use. This single field carries the whole structure of a programme: a conference, the branches running in parallel inside it, the sessions in a branch, the talks in a session, and whatever is put above a conference later. THE PARENT KEEPS NO LIST OF CHILDREN, on purpose: a list would be rewritten once per talk added, and each rewrite risks the audience of the record everyone is reading. ONE STRING AND NOT AN OBJECT, also on purpose: an eVault update replaces a sent value whole, so a nested {eventId, ownerEName} pair is destroyed by the very patch that re-parents a talk, while a string cannot be split. A URI that will not parse is dropped by the reader rather than treated as an error, as WVTTK declares for the same form. OBLIGATION ON THE WRITER: because this addresses an ENVELOPE, re-publishing a parent as a new envelope obliges the writer to re-point its children; this platform does not yet support editing a published event, so no such re-pointing has ever been needed. null and absent both mean the same thing — this event is a root.",
       "pattern": "^w3ds://envelope\\?id=@[0-9a-fA-F-]{36}/[^/?#]+$"
     },
+    "inLanguage": {
+      "type": "string",
+      "minLength": 2,
+      "description": "The language the organiser wrote `title`, `summary`, `description` and `conditions` in, and the programme items and registration questions that belong to this event unless they say otherwise. BCP 47 (schema.org/inLanguage). Absent when the organiser has not said: never guessed."
+    },
+    "availableLanguages": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 2 },
+      "description": "The other languages, BCP 47, the organiser wants this event offered to people in, beside `inLanguage`. A wish about presentation, not a claim that translations are stored: an application that shows the event translates it, and uses a person's own corrections (`Translation` records whose `subjectUri` is this event) before any machine's. Absent means the original only."
+    },
     "previousEditionUri": {
       "type": [
         "string",
