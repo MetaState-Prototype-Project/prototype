@@ -3,20 +3,23 @@
   "schemaId": "0f9a3cb8-4a9f-4b5f-a1fa-3a4c2eb1f402",
   "title": "Organization",
   "domain": "work",
-  "description": "An organisation's legal identity and board: a company, foundation, association or cooperative. The earliest record naming its own eVault is that eVault's manifest. Titled \"Company\" until 2026-10; the schemaId is unchanged.",
+  "description": "An organisation: a company, foundation, association or cooperative, or an informal community, club or team without a legal form. It holds what the organisation is: its names and contact details, its address of record (`place`), its main chat, its kinds of membership and, for a registered organisation, its legal details and board. Who belongs is not listed here: each member has a Membership record (parentType 'company') in the organisation's vault, and the GroupManifest's `members` and `admins` are who eVault access grants reach. It is stored in the organisation's own eVault, and the earliest record there naming that eVault is the eVault's manifest. Titled \"Company\" until 2026-10; the schemaId is unchanged. Rules for the whole record: every eName in it is '@' followed by a lower-case UUID, every MetaEnvelope id is a lower-case UUID, and both are compared exactly (an upper-case one names nothing); an eName that names no existing identity makes the record invalid; every text field is non-empty and has no leading or trailing whitespace; the formats are enforced (uri = an RFC 3986 URI, email = an RFC 5321/6531 address, date and date-time = RFC 3339). A record that breaks any of them is invalid. Only the checks stated here decide validity: whether a number was really issued or a code is in use is not checked. \"The organisation's own vault\" means only that eName names the vault the record is stored in; the vault's kind is not checked. A vault holds one Organization record: when two records name the same vault, the one the eVault stored later is invalid and the earliest stored (the vault's manifest) stays valid; their createdAt values do not decide it, and two such records are never valid together. createdAt and updatedAt, like authorization.signedAt, may not be more than 5 minutes later than when the eVault stored this version; read alone, a record whose createdAt or updatedAt lies more than 5 minutes after the moment it is read is invalid. Across the versions of one record, id, eName and createdAt never change and updatedAt never goes back; a version that breaks this is invalid. A record without a board (no directors) is valid only in a group vault, a vault that holds a GroupManifest naming that vault itself; in any other vault (a person's, or one holding no such GroupManifest) it is invalid. A record with a board may be in any vault. One set of people is in charge: with a board, its `directors`; without one, the `admins` of the vault's GroupManifest. The GroupManifest of an organisation with a board writes `admins` as an empty list, and readers take the managers from `directors`. A valid record without a board carries no director's guarantee: readers must not treat its legal fields, such as iban, as signed.",
   "type": "object",
   "properties": {
     "id": {
       "type": "string",
-      "description": "Application-level company identifier"
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "The MetaEnvelope id this record is stored under, as a lower-case UUID. It is the recordId the director signs in authorization.signedPayload. A value that differs from the MetaEnvelope id (for example a platform's own database key) makes the record invalid."
     },
     "eName": {
       "type": "string",
-      "description": "eName of the company eVault"
+      "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "eName of the eVault this record is stored in: the organisation's own vault, whatever kind of identity that vault is. A record whose eName names any other identity than the vault it is stored in is invalid."
     },
     "groupManifestEnvelopeId": {
       "type": "string",
-      "description": "MetaEnvelope ID of the canonical GroupManifest"
+      "pattern": "^w3ds://@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "Envelope URI (w3ds://@<eName>/<MetaEnvelope id>) of the GroupManifest of the group this organisation is, in that group's own eVault. It must point at an existing GroupManifest record; pointing at another kind of record (a Chat, a File), or at nothing, makes this record invalid. The MetaEnvelope id is a lower-case UUID. Whether that group really is this organisation is not checked from this record: any existing GroupManifest keeps it valid. It is usually the GroupManifest in this organisation's own vault. In an organisation with a board, `directors` are the only people in charge and that GroupManifest lists no `admins` (an empty list); if it still lists some, this record stays valid and readers ignore them."
     },
     "directors": {
       "type": "array",
@@ -24,95 +27,253 @@
       "uniqueItems": true,
       "items": {
         "type": "string",
-        "pattern": "^@[^\\s]+$"
+        "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
       },
-      "description": "eNames of the directors. Any one director may create roles and grant delegations; only an existing director may change this list. The creator is the first director."
+      "description": "eNames of the directors, each a person (not a community, company or platform: those cannot sign). The order of the list means nothing: [Alice, Bob] and [Bob, Alice] are the same board, and whichever director signs the first version, the record is valid. Any one director may create roles and grant delegations; only a director sitting before the change may change this list. Left out by an organisation without a board. A record first written without directors may gain a board in a later version only if that version is signed by one of its new directors who, at that version's authorization.signedAt, is one of the `admins` of the GroupManifest that this same version's `groupManifestEnvelopeId` points at (it may be set in that very version), as that GroupManifest stood then; any other later version that adds directors is invalid, including one that has no `groupManifestEnvelopeId` itself."
     },
     "legalName": {
       "type": "string",
-      "description": "Registered legal name"
+      "description": "Registered legal name",
+      "pattern": "^\\S(.*\\S)?$"
     },
     "displayName": {
       "type": "string",
-      "description": "Name shown to people"
+      "description": "Name shown to people",
+      "pattern": "^\\S(.*\\S)?$"
     },
     "description": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^\\S([\\s\\S]*\\S)?$",
+      "description": "Free text about the organisation; may span several lines."
     },
     "logo": {
       "type": "string",
-      "description": "Logo URL or w3ds://file URI"
+      "pattern": "^(https://\\S+|w3ds://file\\?id=@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
+      "description": "The organisation's logo: an https URL (an RFC 3986 URI, so a non-ASCII host is written in punycode; otherwise the record is invalid), or a w3ds://file URI of a File record (in any eVault). A w3ds://file URI pointing at another kind of record, or at nothing, makes the record invalid. Whether an https URL resolves is not checked.",
+      "format": "uri"
     },
     "website": {
       "type": "string",
-      "format": "uri"
+      "format": "uri",
+      "pattern": "^https?://\\S+$",
+      "description": "The organisation's website: an absolute http or https URL (non-ASCII hosts in punycode)."
     },
     "email": {
       "type": "string",
-      "format": "email"
+      "format": "idn-email",
+      "description": "Contact address, as RFC 5321 or RFC 6531 allow: quoted local parts (\"info desk\"@example.org) and internationalised addresses (info@例子.中国) are valid. A value without an @, with an empty part before or after it, or with whitespace outside quotes makes the record invalid. A domain without a dot (info@localhost) is valid."
     },
     "telephone": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^\\+[1-9][0-9]{7,14}$",
+      "description": "Telephone number in E.164 form: '+', the country code and the number, digits only, no spaces. Whether the country code is assigned is not checked."
     },
     "address": {
       "type": "string",
-      "description": "Registered address: the legal seat, as registered in the jurisdiction. A visiting address is a different fact and does not belong here."
+      "description": "Registered address: the legal seat, as registered in the jurisdiction, on one line. A visiting address is a different fact: a value that says it is a visiting address makes the record invalid. Other wording around the address (for example 'Registered seat:') is not checked. Leave the field out when there is no registered address; a null value makes the record invalid. Superseded by `place`: a writer that sets `place` should leave this out. A record with both is still valid, and readers use `place`.",
+      "pattern": "^\\S(.*\\S)?$"
+    },
+    "place": {
+      "type": "string",
+      "pattern": "^w3ds://@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "Envelope URI (w3ds://@<eName>/<MetaEnvelope id>) of the Place record (ontology Place, schemaId 530f5369-265f-4472-8f12-4193bc40ed72) of the organisation's address of record: for a registered organisation its legal seat, for an informal one the address it gives as its own. The Place may be in any eVault, and whose place it is (for example one kept in a member's own vault) is not checked: the record is still valid. Pointing at another kind of record, or at nothing, makes this record invalid. The URI names the vault: a record with the same id in another vault does not count, so such a URI points at nothing. Other places the organisation uses, such as meeting venues, are not listed here."
     },
     "registrationNumber": {
       "type": "string",
-      "description": "Company registration number in its jurisdiction"
+      "description": "Registration number in the register of its jurisdiction (e.g. the KvK number), as issued: a string that may hold letters, digits and other characters (e.g. 'HRB 12345', 'SC123456'). Only the whole-record text rule applies (non-empty, trimmed) plus one line; its content is not checked otherwise.",
+      "pattern": "^\\S(.*\\S)?$"
     },
     "jurisdiction": {
       "type": "string",
-      "description": "Jurisdiction of registration, e.g. an ISO 3166 code"
+      "pattern": "^[A-Z]{2}(-[A-Z0-9]{1,3})?$",
+      "description": "Where the organisation is registered: an assigned ISO 3166-1 alpha-2 country code ('NL'), or an ISO 3166-2 subdivision code where registration is sub-national ('US-DE'). Upper case. A code that is not assigned makes the record invalid, user-assigned codes (XK, AA, QM–QZ, XA–XZ, ZZ) and reserved codes (exceptionally, transitionally or indeterminately reserved, e.g. EL, UK, EU) included. Required when registrationNumber is present."
+    },
+    "taxIdentifiers": {
+      "type": "array",
+      "description": "The organisation's tax identifiers, each under the scheme that issued it, at most one entry per scheme: a record with a scheme twice is invalid (a reader that meets one anyway uses the first). A scheme that is not listed is not stated: it says nothing about whether the organisation has such a number. Write every identifier explicitly, also one whose digits equal registrationNumber. Part of the signed record, so only a director can change it. The schemes are not tied to jurisdiction: an RSIN or an EU VAT prefix that differs from jurisdiction is valid.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "scheme": {
+            "type": "string",
+            "enum": [
+              "nl-rsin",
+              "eu-vat"
+            ],
+            "description": "Which identifier this is. 'nl-rsin': the Dutch RSIN (Rechtspersonen en Samenwerkingsverbanden Informatienummer), 9 digits, which the tax authority uses for legal entities, e.g. for ANBI status and gift deductions; a value that fails the eleven-test (elfproef: digits weighted 9, 8, 7, 6, 5, 4, 3, 2 and -1, the sum divisible by 11) makes the record invalid. 'eu-vat': an EU VAT identification number with its EU VAT prefix (Greece is 'EL', Northern Ireland 'XI', the non-Union OSS scheme 'EU'), no spaces; no checksum is checked for it. More schemes are added by PR."
+          },
+          "value": {
+            "type": "string",
+            "description": "The identifier as issued, without spaces or dots"
+          }
+        },
+        "required": [
+          "scheme",
+          "value"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "scheme": {
+                  "const": "nl-rsin"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "pattern": "^[0-9]{9}$"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "scheme": {
+                  "const": "eu-vat"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "pattern": "^(AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|FR|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK|XI|EU)[0-9A-Z]{2,12}$"
+                }
+              }
+            }
+          }
+        ]
+      }
     },
     "legalForm": {
       "type": "string",
-      "description": "Legal form in its jurisdiction, as registered, e.g. \"BV\", \"stichting\", \"vereniging\", \"GmbH\", \"LLC\"."
+      "description": "Legal form in its jurisdiction, as registered, e.g. \"BV\", \"stichting\", \"vereniging\", \"GmbH\", \"LLC\".",
+      "pattern": "^\\S(.*\\S)?$"
     },
     "foundingDate": {
       "type": "string",
       "format": "date",
-      "description": "Date the organisation was legally founded (YYYY-MM-DD)."
+      "description": "Date the organisation was legally founded (YYYY-MM-DD). It may lie after createdAt (a record can be written before the deed); the record is still valid."
     },
     "iban": {
       "type": "string",
       "pattern": "^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$",
-      "description": "IBAN of the account payments to the organisation go to, without spaces. It is part of the signed record, so only a director can change it, and nobody can swap the account a payer sees without a director's signature."
+      "description": "IBAN of the account payments to the organisation go to, upper case, without spaces. It must pass the ISO 13616 mod-97 check; one that fails makes the record invalid. It is part of the signed record, so only a director can change it, and nobody can swap the account a payer sees without a director's signature."
     },
     "statutesFileUri": {
       "type": "string",
-      "pattern": "^w3ds://file\\?id=@[^\\s/]+/[^\\s]+$",
-      "description": "The organisation's statutes (articles of association), as a w3ds://file URI."
+      "pattern": "^w3ds://file\\?id=@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "The organisation's statutes (articles of association), as a w3ds://file URI of a File record in any eVault. A URI pointing at another kind of record, or at nothing, makes the record invalid. The file's content and type are not checked: any File record keeps it valid."
+    },
+    "chat": {
+      "type": "string",
+      "pattern": "^w3ds://@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "Envelope URI (w3ds://@<eName>/<MetaEnvelope id>) of the organisation's main chat: a Chat record (schemaId 550e8400-e29b-41d4-a716-446655440003) that is the chat itself, the one meant for all members. Whether its participants really are the members is not checked: the record is still valid. The Chat may be in any eVault. A Chat record without `isReference: true` is the chat itself. It may also be a ChatReference (a Chat record with isReference true that points at a chat held elsewhere), if that reference names an existing Chat that is the chat itself; a reference that names nothing, or another reference, makes this record invalid, as does pointing at another kind of record or at nothing. The URI names the vault: a record with the same id in another vault does not count, so such a URI points at nothing. Left out while the organisation has none."
+    },
+    "membershipTypes": {
+      "type": "array",
+      "description": "The kinds of membership the organisation has ('Member', 'Supporting member'), as its statutes or its members define them. A member's kind is Membership.membershipTypeId, which names an `id` here. Two kinds with the same `id` make the record invalid; two kinds with the same `name` make it invalid too (names are compared exactly, case-sensitive: 'Member' and 'member' are different names). A kind grants no rights by itself: who may vote is each voting platform's rule. Left out when the organisation keeps no kinds; an empty list makes the record invalid.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "description": "Identifier of the kind, a lower-case UUID that the writer creates once and never changes, so renaming the kind keeps its members. A later version that gives a kind a new id is valid: it is read as removing the old kind and adding a new one, and Memberships naming the old id then have no kind."
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^\\S(.*\\S)?$",
+            "description": "The kind as shown to people, on one line."
+          },
+          "description": {
+            "type": "string",
+            "pattern": "^\\S([\\s\\S]*\\S)?$",
+            "description": "What this kind of membership means in the organisation; may span several lines."
+          },
+          "fields": {
+            "type": "array",
+            "description": "Extra facts the organisation keeps about members of this kind ('Contract signed'). A member's values are Membership.fields, keyed by `id`. Left out when the kind has none; an empty list makes the record invalid. Two fields with the same `id` in one kind make the record invalid. The same `id` in two kinds is the same fact: it is valid only when both entries have the same `label` and `kind`.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "description": "Identifier of the fact, a lower-case UUID that never changes, so renaming the label keeps members' values."
+                },
+                "label": {
+                  "type": "string",
+                  "pattern": "^\\S(.*\\S)?$",
+                  "description": "Name of the fact as shown to people, on one line."
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "date",
+                    "boolean"
+                  ],
+                  "description": "Kind of value: 'text' (a string), 'date' (YYYY-MM-DD) or 'boolean' (yes/no)."
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
     },
     "createdAt": {
       "type": "string",
-      "format": "date-time"
+      "format": "date-time",
+      "description": "When this record was first written. Not later than updatedAt: a createdAt after updatedAt, or more than 5 minutes after the eVault stored the version, makes the record invalid."
     },
     "updatedAt": {
       "type": "string",
-      "format": "date-time"
+      "format": "date-time",
+      "description": "When this version was written. Not earlier than createdAt, and not later than authorization.signedAt; either order broken, or a value more than 5 minutes after the eVault stored the version, makes the record invalid."
     },
     "authorization": {
       "type": "object",
-      "description": "The wallet signature, over this record's canonical form (`w3ds-grant/v1`), of the director who set or last changed `directors`: the creator for the first version, then an existing director. The eVault verifies it before accepting the write.",
+      "description": "The wallet signature of a director over this version. In the first version the signer is one of `directors`; in a later version that changes `directors`, the signer is one of the directors of the version before; in a later version that adds the first board, the signer is one of the new directors (see `directors`). Required whenever `directors` is present, and invalid without it. Every later version of a record that has a board must carry a director's signature: a later version without one (for example one that drops `directors` and `authorization`) is invalid. Every field of the record is covered, so changing any field takes a new signature.",
       "properties": {
         "signerEName": {
           "type": "string",
-          "pattern": "^@[^\\s]+$"
+          "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "eName of the signing director (see authorization)."
         },
         "signedPayload": {
           "type": "string",
-          "description": "The exact canonical string that was signed",
+          "description": "The exact string that was signed: 'w3ds-grant/v1', a newline, then canonical JSON (the object with its keys sorted at every level, serialised as ECMAScript JSON.stringify does: no whitespace, non-ASCII characters unescaped) of an object with exactly these keys: companyEName (= eName), ontology (= this schema's schemaId), recordId (= id), recordSha256 (lower-case hex SHA-256 of the UTF-8 canonical JSON of this record without `authorization`), signedAt (= authorization.signedAt) and signer (= signerEName). Any other string makes the record invalid.",
           "minLength": 1
         },
         "signature": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9+/_=-]+$",
+          "description": "The signer's ECDSA P-256 (ES256) signature over signedPayload, in one of the forms the eID wallet produces and verifiers accept: standard base64 of the raw 64-byte r||s value (software key), multibase base58btc ('z' followed by base58) of the DER-encoded signature (hardware key), or base64url of either. Any other character (whitespace, non-ASCII) makes the record invalid."
         },
         "signedAt": {
           "type": "string",
-          "format": "date-time"
+          "format": "date-time",
+          "description": "When the director signed. Not earlier than updatedAt and not earlier than the signedAt of the version before; otherwise the record is invalid. It also may not be more than 5 minutes later than when the eVault stored this version. That storage time is eVault metadata, not part of the record: read alone, a record whose signedAt lies more than 5 minutes after the moment it is read is invalid."
         }
       },
       "required": [
@@ -134,6 +295,12 @@
   "dependencies": {
     "directors": [
       "authorization"
+    ],
+    "authorization": [
+      "directors"
+    ],
+    "registrationNumber": [
+      "jurisdiction"
     ]
   }
 }
