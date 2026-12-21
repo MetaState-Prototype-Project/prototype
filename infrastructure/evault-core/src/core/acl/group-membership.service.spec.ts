@@ -59,6 +59,14 @@ describe("GroupMembershipService", () => {
         return result.metaEnvelope.id;
     };
 
+    /** Puts a copy of a record, under the same id, into another vault. */
+    const copyRecordTo = (id: string, vault: string) =>
+        db.runQuery(
+            `MATCH (m:MetaEnvelope { id: $id })
+             CREATE (c:MetaEnvelope { id: $id, ontology: m.ontology, eName: $vault, acl: ["*"] })`,
+            { id, vault },
+        );
+
     describe("members named by eName", () => {
         it("resolves a manifest whose members are eNames", async () => {
             const group = "@group-by-ename";
@@ -240,11 +248,7 @@ describe("GroupMembershipService", () => {
             const group = "@group-ambiguous-id";
             const id = await storeProfile("@real-owner");
             // A stray copy of the same record on an unrelated vault.
-            await db.runQuery(
-                `MATCH (m:MetaEnvelope { id: $id })
-                 CREATE (c:MetaEnvelope { id: $id, ontology: m.ontology, eName: "@stray-holder", acl: ["*"] })`,
-                { id },
-            );
+            await copyRecordTo(id, "@stray-holder");
             await storeGroup(group, {
                 ename: group,
                 participantIds: [id],
@@ -256,11 +260,7 @@ describe("GroupMembershipService", () => {
         it("prefers a stated eName over the vaults a profile's copies sit in", async () => {
             const group = "@group-stated-copies";
             const id = await storeProfile("@vault-a", { ename: "@stated-owner" });
-            await db.runQuery(
-                `MATCH (m:MetaEnvelope { id: $id })
-                 CREATE (c:MetaEnvelope { id: $id, ontology: m.ontology, eName: "@vault-b", acl: ["*"] })`,
-                { id },
-            );
+            await copyRecordTo(id, "@vault-b");
             await storeGroup(group, { ename: group, participantIds: [id] });
 
             expect(await groups.membersOf(group)).toEqual(["@stated-owner"]);

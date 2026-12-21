@@ -1316,6 +1316,23 @@ describe("group grants and denials end to end", () => {
             return result.metaEnvelope.id;
         };
 
+        /** A record whose policy grants `perms` to `grantee` and nothing else. */
+        const storeGrantingOnly = (eName: string, grantee: string, perms: number) =>
+            storeWithPolicy(eName, {
+                v: 1,
+                grants: [{ ename: grantee, perms }],
+                denials: { enames: [], conditions: [] },
+                default_perms: 0x00,
+                require: [],
+            });
+
+        const storeGroupRecord = (vault: string, payload: Record<string, any>) =>
+            dbService.storeMetaEnvelope(
+                { ontology: GROUP_ONTOLOGY, payload, acl: ["*"] },
+                ["*"],
+                vault,
+            );
+
         const contextFor = async (eName: string, onBehalfOf: string) => {
             const token = await createValidToken({ platform: PLATFORM });
             return createMockContext({
@@ -1335,29 +1352,15 @@ describe("group grants and denials end to end", () => {
                 ["*"],
                 "@profile-vault",
             );
-            await dbService.storeMetaEnvelope(
-                {
-                    ontology: GROUP_ONTOLOGY,
-                    payload: {
-                        ename: GROUP,
-                        name: "Guarded",
-                        members: [MEMBER],
-                        participantIds: [profile.metaEnvelope.id],
-                    },
-                    acl: ["*"],
-                },
-                ["*"],
-                GROUP,
-            );
+            await storeGroupRecord(GROUP, {
+                ename: GROUP,
+                name: "Guarded",
+                members: [MEMBER],
+                participantIds: [profile.metaEnvelope.id],
+            });
 
             const eName = "@vault-group-1";
-            const id = await storeWithPolicy(eName, {
-                v: 1,
-                grants: [{ ename: GROUP, perms: 0x01 }],
-                denials: { enames: [], conditions: [] },
-                default_perms: 0x00,
-                require: [],
-            });
+            const id = await storeGrantingOnly(eName, GROUP, 0x01);
 
             for (const member of [MEMBER, OUTSIDER]) {
                 const context = await contextFor(eName, member);
@@ -1431,28 +1434,14 @@ describe("group grants and denials end to end", () => {
                 ["*"],
                 "@partner-profile-vault",
             );
-            await dbService.storeMetaEnvelope(
-                {
-                    ontology: GROUP_ONTOLOGY,
-                    payload: {
-                        name: "A chat",
-                        participants: [PERSON, PARTNER],
-                        participantIds: [partnerProfile.metaEnvelope.id],
-                    },
-                    acl: ["*"],
-                },
-                ["*"],
-                PERSON,
-            );
+            await storeGroupRecord(PERSON, {
+                name: "A chat",
+                participants: [PERSON, PARTNER],
+                participantIds: [partnerProfile.metaEnvelope.id],
+            });
 
             const eName = "@vault-group-person-grant";
-            const id = await storeWithPolicy(eName, {
-                v: 1,
-                grants: [{ ename: PERSON, perms: 0x0f }],
-                denials: { enames: [], conditions: [] },
-                default_perms: 0x00,
-                require: [],
-            });
+            const id = await storeGrantingOnly(eName, PERSON, 0x0f);
 
             await expect(
                 grouped.middleware(vi.fn(async () => ({ id })))(
@@ -1497,6 +1486,15 @@ describe("group grants and denials end to end", () => {
             });
         };
 
+        const store = async (eName: string, payload: any, _acl?: any) =>
+            (
+                await dbService.storeMetaEnvelope(
+                    { ontology: ONTOLOGY, payload, acl: ["*"], _acl } as any,
+                    ["*"],
+                    eName,
+                )
+            ).metaEnvelope.id;
+
         const listIds = async (eName: string, context: VaultContext) => {
             const wrapped = guard.middleware(async (_: any, args: any) =>
                 dbService.findMetaEnvelopesPaginated(eName, {
@@ -1516,40 +1514,27 @@ describe("group grants and denials end to end", () => {
 
         it("omits an owner-only record from a connection for anyone but the owner", async () => {
             const eName = "@vault-lists-1";
-            const priv = await dbService.storeMetaEnvelope(
-                { ontology: ONTOLOGY, payload: { a: 1 }, acl: ["*"], _acl: ownerOnly } as any,
-                ["*"],
-                eName,
-            );
-            const open = await dbService.storeMetaEnvelope(
-                { ontology: ONTOLOGY, payload: { a: 2 }, acl: ["*"] },
-                ["*"],
-                eName,
-            );
+            const priv = await store(eName, { a: 1 }, ownerOnly);
+            const open = await store(eName, { a: 2 });
 
             for (const party of [undefined, "@a-stranger"]) {
                 const { ids, totalCount } = await listIds(
                     eName,
                     await contextFor(eName, party),
                 );
-                expect(ids).toEqual([open.metaEnvelope.id]);
+                expect(ids).toEqual([open]);
                 expect(totalCount).toBe(1);
             }
 
             const { ids } = await listIds(eName, await contextFor(eName, OWNER));
             expect(ids.sort()).toEqual(
-                [priv.metaEnvelope.id, open.metaEnvelope.id].sort(),
+                [priv, open].sort(),
             );
         });
 
         it("refuses with a distinct FORBIDDEN error rather than a masked one", async () => {
             const eName = "@vault-lists-2";
-            const priv = await dbService.storeMetaEnvelope(
-                { ontology: ONTOLOGY, payload: { a: 1 }, acl: ["*"], _acl: ownerOnly } as any,
-                ["*"],
-                eName,
-            );
-            const id = priv.metaEnvelope.id;
+            const id = await store(eName, { a: 1 }, ownerOnly);
 
             const error = await guard
                 .middleware(vi.fn(async () => ({ id })))(
@@ -1565,16 +1550,8 @@ describe("group grants and denials end to end", () => {
 
         it("decides loose envelopes by their record's policy", async () => {
             const eName = "@vault-lists-3";
-            await dbService.storeMetaEnvelope(
-                { ontology: ONTOLOGY, payload: { secret: "s" }, acl: ["*"], _acl: ownerOnly } as any,
-                ["*"],
-                eName,
-            );
-            await dbService.storeMetaEnvelope(
-                { ontology: ONTOLOGY, payload: { shown: "x" }, acl: ["*"] },
-                ["*"],
-                eName,
-            );
+            await store(eName, { secret: "s" }, ownerOnly);
+            await store(eName, { shown: "x" });
 
             const visibleTo = async (party?: string) => {
                 const context = await contextFor(eName, party);
