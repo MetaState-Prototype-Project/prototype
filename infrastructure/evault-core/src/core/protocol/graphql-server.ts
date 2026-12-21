@@ -227,6 +227,11 @@ export class GraphQLServer {
                                 after: args.after,
                                 last: args.last,
                                 before: args.before,
+                                isVisible: (record) =>
+                                    this.accessGuard.mayReadUnderPolicy(
+                                        record,
+                                        context,
+                                    ),
                             },
                         );
                     },
@@ -264,6 +269,11 @@ export class GraphQLServer {
                                 after: args.after,
                                 last: args.last,
                                 before: args.before,
+                                isVisible: (record) =>
+                                    this.accessGuard.mayReadUnderPolicy(
+                                        record,
+                                        context,
+                                    ),
                             },
                         );
                     },

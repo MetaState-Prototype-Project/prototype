@@ -636,9 +636,10 @@ export class BindingDocumentService {
             after?: string;
             last?: number;
             before?: string;
+            isVisible?: FindMetaEnvelopesPaginatedOptions["isVisible"];
         } = {},
     ): Promise<MetaEnvelopeConnection<BindingDocument>> {
-        const { type, first, after, last, before } = options;
+        const { type, first, after, last, before, isVisible } = options;
 
         const result =
             await this.db.findMetaEnvelopesPaginated<BindingDocument>(eName, {
@@ -659,6 +660,7 @@ export class BindingDocumentService {
                 after,
                 last,
                 before,
+                isVisible,
             });
 
         return result as MetaEnvelopeConnection<BindingDocument>;

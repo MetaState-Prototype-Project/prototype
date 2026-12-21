@@ -1495,10 +1495,18 @@ describe("group grants and denials end to end", () => {
                 )
             ).metaEnvelope.id;
 
-        const listIds = async (eName: string, context: VaultContext) => {
+        // Mirrors the metaEnvelopes resolver.
+        const listIds = async (
+            eName: string,
+            context: VaultContext,
+            first?: number,
+        ) => {
             const wrapped = guard.middleware(async (_: any, args: any) =>
                 dbService.findMetaEnvelopesPaginated(eName, {
                     filter: { ontologyId: args.filter.ontologyId },
+                    first,
+                    isVisible: (record) =>
+                        guard.mayReadUnderPolicy(record, context),
                 }),
             );
             const result = await wrapped(
@@ -1509,6 +1517,7 @@ describe("group grants and denials end to end", () => {
             return {
                 ids: result.edges.map((e: any) => e.node.id),
                 totalCount: result.totalCount,
+                hasNextPage: result.pageInfo.hasNextPage,
             };
         };
 
@@ -1530,6 +1539,23 @@ describe("group grants and denials end to end", () => {
             expect(ids.sort()).toEqual(
                 [priv, open].sort(),
             );
+        });
+
+        it("does not reveal a withheld record through hasNextPage", async () => {
+            const eName = "@vault-lists-4";
+            await store(eName, { a: 1 }, ownerOnly);
+            const open = await store(eName, { a: 2 });
+
+            const page = await listIds(
+                eName,
+                await contextFor(eName, "@a-stranger"),
+                1,
+            );
+            expect(page).toEqual({
+                ids: [open],
+                totalCount: 1,
+                hasNextPage: false,
+            });
         });
 
         it("refuses with a distinct FORBIDDEN error rather than a masked one", async () => {

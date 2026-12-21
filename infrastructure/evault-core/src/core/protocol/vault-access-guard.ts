@@ -423,11 +423,9 @@ export class VaultAccessGuard {
      * `_acl` block. Records without a policy keep the behaviour a connection
      * has always had: a valid token sees them.
      *
-     * The page's cursors are left as the database produced them, so the next
-     * page starts after the last record scanned, not the last one shown --
-     * otherwise a withheld record at the end of a page would be fetched again.
-     * `totalCount` drops the records withheld on this page; it cannot account
-     * for pages not yet read, so it is an upper bound when there are more.
+     * Resolvers that page through the database pass it `isVisible`, so their
+     * connections arrive already filtered, with exact counts and page flags.
+     * This is the backstop for any connection that does not.
      */
     private async filterConnectionByAccess<
         C extends { edges: { node: any }[]; totalCount?: number },

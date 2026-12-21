@@ -1,4 +1,4 @@
-import neo4j, { type Driver, type ManagedTransaction } from "neo4j-driver";
+import neo4j, { type Driver, type ManagedTransaction, type Session } from "neo4j-driver";
 import { randomUUID } from "node:crypto";
 import { W3IDBuilder } from "w3id";
 import { timed } from "../utils/timing";
@@ -1640,6 +1640,32 @@ export class DbService {
     }
 
     /**
+     * Runs a query returning `id` and `aclBlock` and keeps the ids `isVisible`
+     * accepts, in query order. Records sharing a policy are decided once.
+     */
+    private async visibleIds(
+        session: Session,
+        query: string,
+        params: Record<string, any>,
+        isVisible: NonNullable<FindMetaEnvelopesPaginatedOptions["isVisible"]>,
+    ): Promise<string[]> {
+        const result = await session.run(query, params);
+        const decided = new Map<string, boolean>();
+        const ids: string[] = [];
+        for (const record of result.records) {
+            const raw = record.get("aclBlock");
+            const key = typeof raw === "string" ? raw : JSON.stringify(raw ?? null);
+            let ok = decided.get(key);
+            if (ok === undefined) {
+                ok = await isVisible({ _acl: parseStoredAclBlock(raw) });
+                decided.set(key, ok);
+            }
+            if (ok) ids.push(record.get("id"));
+        }
+        return ids;
+    }
+
+    /**
      * Retrieves all envelopes for a specific eName.
      * @param eName - The eName identifier for multi-tenant isolation
      * @returns Array of all envelopes for the given eName
@@ -2502,25 +2528,64 @@ export class DbService {
         params.limitPlusOne = neo4j.int(limit + 1);
 
         const session = this.driver.session();
-        let countResult;
-        let result;
+        let totalCount: number;
+        let records;
+        let hasExtraRecord: boolean;
         try {
-            countResult = await session.run(countQuery, params);
-            result = await session.run(mainQuery, params);
+            if (options.isVisible) {
+                // Decide visibility over every matching id first and cut the
+                // page from the visible ones, so a withheld record cannot show
+                // through the count or the next-page flag.
+                const visible = await this.visibleIds(
+                    session,
+                    `MATCH (m:MetaEnvelope)
+                     WHERE ${conditions.join(" AND ")}
+                     ${searchCondition}
+                     ${cursorCondition}
+                     RETURN m.id AS id, m.aclBlock AS aclBlock
+                     ORDER BY m.id ${orderDirection}`,
+                    params,
+                    options.isVisible,
+                );
+                const all = cursorCondition
+                    ? await this.visibleIds(
+                          session,
+                          `MATCH (m:MetaEnvelope)
+                           WHERE ${conditions.join(" AND ")}
+                           ${searchCondition}
+                           RETURN m.id AS id, m.aclBlock AS aclBlock`,
+                          params,
+                          options.isVisible,
+                      )
+                    : visible;
+                totalCount = all.length;
+                hasExtraRecord = visible.length > limit;
+                const pageIds = visible.slice(0, limit);
+                const result = await session.run(
+                    `MATCH (m:MetaEnvelope)
+                     WHERE m.eName = $eName AND m.id IN $pageIds
+                     WITH m
+                     ORDER BY m.id ${orderDirection}
+                     MATCH (m)-[:LINKS_TO]->(e:Envelope)
+                     RETURN m.id AS id, m.ontology AS ontology, m.acl AS acl, m.aclBlock AS aclBlock, collect(e) AS envelopes`,
+                    { eName, pageIds },
+                );
+                records = result.records;
+            } else {
+                const countResult = await session.run(countQuery, params);
+                const result = await session.run(mainQuery, params);
+                totalCount =
+                    countResult.records[0]?.get("total")?.toNumber?.() ??
+                    countResult.records[0]?.get("total") ??
+                    0;
+                records = result.records;
+                hasExtraRecord = records.length > limit;
+                if (hasExtraRecord) {
+                    records = records.slice(0, limit);
+                }
+            }
         } finally {
             await session.close();
-        }
-
-        const totalCount =
-            countResult.records[0]?.get("total")?.toNumber?.() ??
-            countResult.records[0]?.get("total") ??
-            0;
-
-        // Process results
-        let records = result.records;
-        const hasExtraRecord = records.length > limit;
-        if (hasExtraRecord) {
-            records = records.slice(0, limit);
         }
 
         // Reverse if backward pagination to maintain correct order

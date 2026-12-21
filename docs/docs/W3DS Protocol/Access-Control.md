@@ -239,7 +239,7 @@ A refusal surfaces differently depending on how the record was asked for.
 
 A missing or invalid token is refused with `extensions.code` `UNAUTHENTICATED`. Both codes are distinct from an internal failure, which surfaces as `Unexpected error.`
 
-In a connection, `totalCount` drops the records withheld from the page returned; it cannot account for pages not yet read, so with more pages it is an upper bound. Page cursors still advance past withheld records, so a page may hold fewer edges than asked for.
+In a connection, a withheld record leaves no trace: `totalCount`, `hasNextPage` and the page itself count only records the caller may read.
 
 Filtering a list silently is what keeps a policy from leaking the existence of records it protects, but it means a caller cannot tell "withheld" from "not there". Anything needing that distinction must ask for the record directly.
 
