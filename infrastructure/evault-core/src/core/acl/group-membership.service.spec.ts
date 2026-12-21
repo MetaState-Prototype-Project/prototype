@@ -6,6 +6,7 @@ import {
 } from "../../test-utils/neo4j-setup";
 import { DbService } from "../db/db.service";
 import { createMetaEnvelopeOntologyIndex } from "../db/migrations/add-metaenvelope-ontology-index";
+import { createUserENameConstraint } from "../db/migrations/add-user-ename-constraint";
 import { GroupMembershipService } from "./group-membership.service";
 
 const GROUP_ONTOLOGY = "550e8400-e29b-41d4-a716-446655440003";
@@ -23,6 +24,7 @@ describe("GroupMembershipService", () => {
         db = new DbService(driver);
         groups = new GroupMembershipService(db);
         await createMetaEnvelopeOntologyIndex(driver);
+        await createUserENameConstraint(driver);
     }, 120000);
 
     afterAll(async () => {
