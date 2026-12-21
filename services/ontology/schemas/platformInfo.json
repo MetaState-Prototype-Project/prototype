@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "schemaId": "18a83870-04cf-4694-817a-edf037d7b256",
   "title": "PlatformInfo",
-  "domain": "storage",
+  "domain": "identity",
   "description": "One document a platform publishes about itself, in its OWN platform eVault: a page for the people who use it, for the platform directory, for AI agents and automation that integrate with it, or describing which ontologies it reads and writes and how. One record per document; the platform rewrites it whenever the document changes. Each record is judged on its own; the ontology has no rule across records. A platform normally keeps one record per title, but two records with the same title or audience, two records with identical content, and a newer record with an earlier updatedAt than an older one are all valid. The body is in `content`, as Markdown text, inline. The record has the four required fields below and may carry an `id`; any other field makes it invalid. The record is prose about the platform; it is not the source of the platform's identity or of its released versions.",
   "type": "object",
   "properties": {
