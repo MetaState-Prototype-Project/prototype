@@ -52,6 +52,9 @@ export class GroupMembershipService implements GroupResolver {
     async membersOf(group: EName): Promise<EName[]> {
         if (!isEName(group)) return [];
 
+        // Seek the group ontologies in the index. Left to its statistics, the
+        // planner sometimes scans the whole index and filters instead.
+        //
         // A group record is one that names the group in its own `ename`
         // field, wherever it is stored. Merely sitting in a vault is not
         // enough: a person's vault holds copies of every Chat they are in, and
@@ -60,14 +63,17 @@ export class GroupMembershipService implements GroupResolver {
         // a person, never to a group, so it is refused outright.
         const result = await this.db.runQuery(
             `
-            OPTIONAL MATCH (u:User { eName: $group })
-            WITH coalesce(size(u.publicKeys), 0) > 0 AS isPerson
-            OPTIONAL MATCH (m:MetaEnvelope)-[:LINKS_TO]->(n:Envelope)
-            WHERE NOT isPerson
-              AND m.ontology IN $ontologies
-              AND n.ontology IN $enameFields
-              AND n.value = $group
-            WITH DISTINCT m
+            MATCH (m:MetaEnvelope)
+            USING INDEX SEEK m:MetaEnvelope(ontology)
+            WHERE m.ontology IN $ontologies
+              AND EXISTS {
+                MATCH (m)-[:LINKS_TO]->(n:Envelope)
+                WHERE n.ontology IN $enameFields AND n.value = $group
+              }
+              AND NOT EXISTS {
+                MATCH (u:User { eName: $group })
+                WHERE size(coalesce(u.publicKeys, [])) > 0
+              }
             MATCH (m)-[:LINKS_TO]->(e:Envelope)
             WHERE e.ontology IN $memberFields
             RETURN collect({ value: e.value, valueType: e.valueType }) AS entries
