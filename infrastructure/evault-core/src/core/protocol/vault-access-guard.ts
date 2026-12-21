@@ -1,4 +1,5 @@
 import axios from "axios";
+import { GraphQLError } from "graphql";
 import type { YogaInitialContext } from "graphql-yoga";
 import {
     type ConditionEvaluator,
@@ -32,6 +33,29 @@ export type VaultContext = YogaInitialContext & {
  */
 export function isEName(value: unknown): value is string {
     return typeof value === "string" && value.startsWith("@") && value.length > 1;
+}
+
+/**
+ * The error a refused read or write raises. It is a GraphQLError so that it
+ * reaches the client as itself, with a stable code, instead of being masked
+ * as "Unexpected error." like an internal failure.
+ */
+export function accessDeniedError(): GraphQLError {
+    return new GraphQLError("Access denied", {
+        extensions: { code: "FORBIDDEN", http: { status: 403 } },
+    });
+}
+
+/** A connection-shaped result: `{ edges: [{ node }], pageInfo, totalCount }`. */
+function isConnection(
+    value: unknown,
+): value is { edges: { node: any }[]; totalCount?: number } {
+    return (
+        typeof value === "object" &&
+        value !== null &&
+        Array.isArray((value as any).edges) &&
+        "pageInfo" in (value as any)
+    );
 }
 
 const JWKS_FETCH_TIMEOUT_MS = 5000;
@@ -226,8 +250,9 @@ export class VaultAccessGuard {
         const tokenPayload = await this.validateToken(authHeader);
 
         if (!tokenPayload) {
-            throw new Error(
+            throw new GraphQLError(
                 "Authentication required: A valid Bearer token in Authorization header is required",
+                { extensions: { code: "UNAUTHENTICATED", http: { status: 401 } } },
             );
         }
 
@@ -344,6 +369,29 @@ export class VaultAccessGuard {
     }
 
     /**
+     * Whether the party behind `context` may read a record under its own
+     * `_acl` block. Every path that returns record content -- by id, as a
+     * list, as a connection, or as loose envelopes -- goes through this, so a
+     * platform token never reaches past an owner's policy.
+     */
+    public async mayReadUnderPolicy(
+        record: { _acl?: MetaEnvelope["_acl"] },
+        context: VaultContext,
+    ): Promise<boolean> {
+        if (!record._acl) return true;
+        const principal = this.principalFor(context);
+        if (!principal) return false;
+        return (
+            await evaluate(
+                record._acl,
+                principal,
+                Permission.READ,
+                this.aclDeps,
+            )
+        ).allowed;
+    }
+
+    /**
      * Filters a list of meta envelopes to only include those the user has access to
      * @param envelopes - List of meta envelopes to filter
      * @param context - The GraphQL context containing the current user
@@ -353,21 +401,11 @@ export class VaultAccessGuard {
         envelopes: MetaEnvelope[],
         context: VaultContext,
     ): Promise<any[]> {
-        const principal = this.principalFor(context);
         const filteredEnvelopes = [];
         for (const envelope of envelopes) {
             let hasAccess: boolean;
             if (envelope._acl) {
-                hasAccess = principal
-                    ? (
-                          await evaluate(
-                              envelope._acl,
-                              principal,
-                              Permission.READ,
-                              this.aclDeps,
-                          )
-                      ).allowed
-                    : false;
+                hasAccess = await this.mayReadUnderPolicy(envelope, context);
             } else {
                 hasAccess =
                     envelope.acl.includes("*") ||
@@ -378,6 +416,34 @@ export class VaultAccessGuard {
             }
         }
         return filteredEnvelopes;
+    }
+
+    /**
+     * Omits from a connection every node the party may not read under its
+     * `_acl` block. Records without a policy keep the behaviour a connection
+     * has always had: a valid token sees them.
+     *
+     * Resolvers that page through the database pass it `isVisible`, so their
+     * connections arrive already filtered, with exact counts and page flags.
+     * This is the backstop for any connection that does not.
+     */
+    private async filterConnectionByAccess<
+        C extends { edges: { node: any }[]; totalCount?: number },
+    >(connection: C, context: VaultContext): Promise<C> {
+        const edges = [];
+        for (const edge of connection.edges) {
+            if (!edge?.node || (await this.mayReadUnderPolicy(edge.node, context))) {
+                edges.push(edge?.node ? { ...edge, node: this.filterACL(edge.node) } : edge);
+            }
+        }
+        const withheld = connection.edges.length - edges.length;
+        return {
+            ...connection,
+            edges,
+            ...(typeof connection.totalCount === "number" && {
+                totalCount: Math.max(0, connection.totalCount - withheld),
+            }),
+        };
     }
 
     /**
@@ -435,6 +501,12 @@ export class VaultAccessGuard {
                     return this.filterEnvelopesByAccess(result, context);
                 }
 
+                // A connection carries its records inside edges, and each
+                // one is decided by its own policy just as a list entry is.
+                if (isConnection(result)) {
+                    return this.filterConnectionByAccess(result, context);
+                }
+
                 // If the result is a single meta envelope, filter ACL
                 return this.filterACL(result);
             }
@@ -470,7 +542,7 @@ export class VaultAccessGuard {
                     return null;
                 }
                 // Envelope exists but access denied
-                throw new Error("Access denied");
+                throw accessDeniedError();
             }
 
             // Execute resolver and filter ACL

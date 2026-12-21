@@ -163,11 +163,12 @@ A grant or denial can name a group eName, and it resolves to the group's members
   "require": [] }
 ```
 
-You do not have to normalise your group records first. Participants are read from `members`, `memberIds`, `participants`, `participantIds`, `admins` and `owner`, and each entry may be **either an eName or the id of that member's profile record** — the two shapes platforms actually write. A profile id resolves through the record's own `ename` field, falling back to the vault it lives in.
+You do not have to normalise your group records first. Participants are read from `members`, `memberIds`, `participants`, `participantIds`, `admins` and `owner`, and each entry may be **either an eName or the id of that member's profile record** — the two shapes platforms actually write. A profile id resolves through the record's own `ename` field, falling back to the vault it lives in; an id whose copies disagree resolves to nobody.
 
 Worth knowing:
 
 - **Admins and the owner count as members.** Every participant field is unioned, so a group grant reaches them too. If you need admins treated differently, name them directly rather than relying on the group.
+- **Only a real group expands.** A group is found by a record whose `ename` field names it. A grant to a person reaches that person only, never the people in chats stored on their vault.
 - **A group grant is the least specific kind.** A direct grant to the user or the platform overrides it entirely and is not combined with it.
 - **A group whose record this eVault does not hold cannot be resolved.** A grant naming it hands out nothing; a denial naming it stays in force. Uncertainty never widens access, but it can refuse someone you expected to admit.
 
@@ -183,7 +184,7 @@ Worth knowing:
 
 **A policy is visible to everyone who can read the record.** `_acl` is returned, not stripped — so your denial list tells any permitted reader which platforms the user excluded, and your grant list tells them who else has access. Do not put anything in a policy you would not show to its readers.
 
-**Refusals look like two different things.** A record you may not touch raises `Access denied`. A record that does not exist for that eName returns `null`. Do not treat the second as the first — retrying will not help, and neither will asking for a different verb.
+**Refusals look like two different things.** A record you may not touch raises `Access denied` with `extensions.code` `FORBIDDEN`, distinct from an internal `Unexpected error.` A record that does not exist for that eName returns `null`. Do not treat the second as the first — retrying will not help, and neither will asking for a different verb.
 
 ## The adapter does not do this yet
 

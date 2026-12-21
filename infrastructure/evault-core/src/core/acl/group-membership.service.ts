@@ -27,11 +27,11 @@ export const MEMBER_FIELDS = [
     "owner",
 ];
 
-/** The field a group record uses to name itself. */
-const GROUP_ENAME_FIELD = "ename";
-
-/** The field a profile record may use to carry its owner's eName. */
-const PROFILE_ENAME_FIELD = "ename";
+/**
+ * The fields a record uses to name the party it describes: a group record
+ * names its group, a profile record names its owner. Both spellings occur.
+ */
+const ENAME_FIELDS = ["ename", "eName"];
 
 function isEName(value: unknown): value is EName {
     return (
@@ -52,19 +52,28 @@ export class GroupMembershipService implements GroupResolver {
     async membersOf(group: EName): Promise<EName[]> {
         if (!isEName(group)) return [];
 
-        // A group record is found either by living in the group's own vault or
-        // by naming the group in its `ename` field.
+        // Seek the group ontologies in the index. Left to its statistics, the
+        // planner sometimes scans the whole index and filters instead.
+        //
+        // A group record is one that names the group in its own `ename`
+        // field, wherever it is stored. Merely sitting in a vault is not
+        // enough: a person's vault holds copies of every Chat they are in, and
+        // reading those as the person's "group" would hand a grant made to
+        // that person to all of their chat partners. A keyed vault belongs to
+        // a person, never to a group, so it is refused outright.
         const result = await this.db.runQuery(
             `
             MATCH (m:MetaEnvelope)
+            USING INDEX SEEK m:MetaEnvelope(ontology)
             WHERE m.ontology IN $ontologies
-              AND (
-                m.eName = $group
-                OR EXISTS {
-                    MATCH (m)-[:LINKS_TO]->(n:Envelope { ontology: $enameField })
-                    WHERE n.value = $group
-                }
-              )
+              AND EXISTS {
+                MATCH (m)-[:LINKS_TO]->(n:Envelope)
+                WHERE n.ontology IN $enameFields AND n.value = $group
+              }
+              AND NOT EXISTS {
+                MATCH (u:User { eName: $group })
+                WHERE size(coalesce(u.publicKeys, [])) > 0
+              }
             MATCH (m)-[:LINKS_TO]->(e:Envelope)
             WHERE e.ontology IN $memberFields
             RETURN collect({ value: e.value, valueType: e.valueType }) AS entries
@@ -72,7 +81,7 @@ export class GroupMembershipService implements GroupResolver {
             {
                 ontologies: GROUP_ONTOLOGIES,
                 group,
-                enameField: GROUP_ENAME_FIELD,
+                enameFields: ENAME_FIELDS,
                 memberFields: MEMBER_FIELDS,
             },
         );
@@ -101,9 +110,12 @@ export class GroupMembershipService implements GroupResolver {
     /**
      * Follows profile record ids to the eNames behind them, in one query.
      *
-     * A record's own `ename` field is preferred over the vault it sits in: the
-     * same profile syncs into several vaults, so the vault only identifies the
-     * subject when the record does not say so itself.
+     * The same profile syncs into several vaults under one id, and stray
+     * copies turn up in unrelated vaults, so the vault a copy sits in does not
+     * reliably identify the subject. A record's own `ename` field is used when
+     * the copies state one; the vault is used only when every copy sits in
+     * the same one. An id whose copies disagree is ambiguous and resolves to
+     * nobody, so a grant is never handed to the wrong person.
      */
     async enamesForProfileIds(ids: string[]): Promise<EName[]> {
         if (ids.length === 0) return [];
@@ -112,18 +124,31 @@ export class GroupMembershipService implements GroupResolver {
             `
             MATCH (m:MetaEnvelope)
             WHERE m.id IN $ids
-            OPTIONAL MATCH (m)-[:LINKS_TO]->(e:Envelope { ontology: $enameField })
+            OPTIONAL MATCH (m)-[:LINKS_TO]->(e:Envelope)
+            WHERE e.ontology IN $enameFields
             RETURN m.id AS id, m.eName AS ownerEName, e.value AS statedEName
             `,
-            { ids, enameField: PROFILE_ENAME_FIELD },
+            { ids, enameFields: ENAME_FIELDS },
         );
 
-        const enames: EName[] = [];
+        const byId = new Map<string, { stated: Set<EName>; owners: Set<EName> }>();
         for (const record of result.records) {
+            const id = record.get("id");
+            let entry = byId.get(id);
+            if (!entry) {
+                entry = { stated: new Set(), owners: new Set() };
+                byId.set(id, entry);
+            }
             const stated = record.get("statedEName");
             const owner = record.get("ownerEName");
-            if (isEName(stated)) enames.push(stated);
-            else if (isEName(owner)) enames.push(owner);
+            if (isEName(stated)) entry.stated.add(stated);
+            if (isEName(owner)) entry.owners.add(owner);
+        }
+
+        const enames: EName[] = [];
+        for (const { stated, owners } of byId.values()) {
+            const candidates = stated.size > 0 ? stated : owners;
+            if (candidates.size === 1) enames.push([...candidates][0]);
         }
         return enames;
     }

@@ -214,6 +214,12 @@ export type FindMetaEnvelopesPaginatedOptions = {
     after?: string;
     last?: number;
     before?: string;
+    /**
+     * Whether the reader may see a record under its `_acl`. When given, a
+     * record it rejects leaves no trace: not in the page, not in
+     * `totalCount`, and not in `hasNextPage`.
+     */
+    isVisible?: (record: { _acl?: MetaEnvelope["_acl"] }) => Promise<boolean>;
 };
 
 /** What kind of subject an eVault belongs to. */

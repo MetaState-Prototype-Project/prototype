@@ -6,6 +6,7 @@ import {
 } from "../../test-utils/neo4j-setup";
 import { DbService } from "../db/db.service";
 import { createMetaEnvelopeOntologyIndex } from "../db/migrations/add-metaenvelope-ontology-index";
+import { createUserENameConstraint } from "../db/migrations/add-user-ename-constraint";
 import { GroupMembershipService } from "./group-membership.service";
 
 const GROUP_ONTOLOGY = "550e8400-e29b-41d4-a716-446655440003";
@@ -23,6 +24,7 @@ describe("GroupMembershipService", () => {
         db = new DbService(driver);
         groups = new GroupMembershipService(db);
         await createMetaEnvelopeOntologyIndex(driver);
+        await createUserENameConstraint(driver);
     }, 120000);
 
     afterAll(async () => {
@@ -58,6 +60,14 @@ describe("GroupMembershipService", () => {
         );
         return result.metaEnvelope.id;
     };
+
+    /** Puts a copy of a record, under the same id, into another vault. */
+    const copyRecordTo = (id: string, vault: string) =>
+        db.runQuery(
+            `MATCH (m:MetaEnvelope { id: $id })
+             CREATE (c:MetaEnvelope { id: $id, ontology: m.ontology, eName: $vault, acl: ["*"] })`,
+            { id, vault },
+        );
 
     describe("members named by eName", () => {
         it("resolves a manifest whose members are eNames", async () => {
@@ -200,6 +210,62 @@ describe("GroupMembershipService", () => {
 
         it("returns nothing for a value that is not an eName", async () => {
             expect(await groups.membersOf("not-an-ename")).toEqual([]);
+        });
+
+        it("does not read a person's chats as a group named after the person", async () => {
+            const person = "@person-holding-chats";
+            // A Chat copy on the person's own vault, naming no group eName.
+            await storeGroup(person, {
+                name: "Chat",
+                participants: [person, "@partner-1"],
+            });
+            // A Chat copy that names some other group.
+            await storeGroup(person, {
+                ename: "@a-real-chat-group",
+                participants: [person, "@partner-2"],
+            });
+
+            expect(await groups.membersOf(person)).toEqual([]);
+            // The group the chat does name still resolves.
+            expect(
+                (await groups.membersOf("@a-real-chat-group")).sort(),
+            ).toEqual([person, "@partner-2"].sort());
+        });
+
+        it("never treats a keyed (person's) vault as a group", async () => {
+            const person = "@keyed-person";
+            await db.runQuery(
+                `MERGE (u:User { eName: $eName }) SET u.publicKeys = ["k1"]`,
+                { eName: person },
+            );
+            await storeGroup(person, {
+                ename: person,
+                participants: ["@intruder"],
+            });
+
+            expect(await groups.membersOf(person)).toEqual([]);
+        });
+
+        it("resolves a profile id to nobody when its copies sit in different vaults and state no eName", async () => {
+            const group = "@group-ambiguous-id";
+            const id = await storeProfile("@real-owner");
+            // A stray copy of the same record on an unrelated vault.
+            await copyRecordTo(id, "@stray-holder");
+            await storeGroup(group, {
+                ename: group,
+                participantIds: [id],
+            });
+
+            expect(await groups.membersOf(group)).toEqual([]);
+        });
+
+        it("prefers a stated eName over the vaults a profile's copies sit in", async () => {
+            const group = "@group-stated-copies";
+            const id = await storeProfile("@vault-a", { ename: "@stated-owner" });
+            await copyRecordTo(id, "@vault-b");
+            await storeGroup(group, { ename: group, participantIds: [id] });
+
+            expect(await groups.membersOf(group)).toEqual(["@stated-owner"]);
         });
 
         it("ignores records that are not groups", async () => {
