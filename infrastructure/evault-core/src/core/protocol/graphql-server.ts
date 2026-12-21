@@ -333,11 +333,33 @@ export class GraphQLServer {
                     },
                 ),
                 getAllEnvelopes: this.accessGuard.middleware(
-                    (_: any, __: any, context: VaultContext) => {
+                    async (_: any, __: any, context: VaultContext) => {
                         if (!context.eName) {
                             throw new Error("X-ENAME header is required");
                         }
-                        return this.db.getAllEnvelopes(context.eName);
+                        // Loose envelopes carry no policy of their own, so
+                        // each is withheld when its record's policy would
+                        // withhold the record.
+                        const rows = await this.db.getAllEnvelopesWithPolicy(
+                            context.eName,
+                        );
+                        // A record's envelopes share one policy; decide it once.
+                        const decided = new Map<string, boolean>();
+                        const visible = [];
+                        for (const row of rows) {
+                            const key = row._acl ? JSON.stringify(row._acl) : "";
+                            let allowed = decided.get(key);
+                            if (allowed === undefined) {
+                                allowed =
+                                    await this.accessGuard.mayReadUnderPolicy(
+                                        row,
+                                        context,
+                                    );
+                                decided.set(key, allowed);
+                            }
+                            if (allowed) visible.push(row.envelope);
+                        }
+                        return visible;
                     },
                 ),
             },

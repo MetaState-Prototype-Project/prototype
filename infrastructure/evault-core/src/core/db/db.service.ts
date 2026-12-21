@@ -1651,21 +1651,42 @@ export class DbService {
             throw new Error("eName is required for getting all envelopes");
         }
 
+        return (await this.getAllEnvelopesWithPolicy<T>(eName)).map(
+            ({ envelope }) => envelope,
+        );
+    }
+
+    /**
+     * Every envelope for an eName, each with the `_acl` block of the record
+     * it belongs to, so a caller can withhold the envelopes of records the
+     * reader may not see.
+     * @param eName - The eName identifier for multi-tenant isolation
+     */
+    async getAllEnvelopesWithPolicy<T = any>(
+        eName: string,
+    ): Promise<{ envelope: Envelope<T>; _acl?: MetaEnvelopeResult["_acl"] }[]> {
+        if (!eName) {
+            throw new Error("eName is required for getting all envelopes");
+        }
+
         const result = await this.runQueryInternal(
-            `MATCH (m:MetaEnvelope { eName: $eName })-[:LINKS_TO]->(e:Envelope) RETURN e`,
+            `MATCH (m:MetaEnvelope { eName: $eName })-[:LINKS_TO]->(e:Envelope) RETURN e, m.aclBlock AS aclBlock`,
             { eName },
         );
-        return result.records.map((r): Envelope<T> => {
+        return result.records.map((r) => {
             const node = r.get("e");
             const properties = node.properties;
             return {
-                id: properties.id,
-                ontology: properties.ontology,
-                value: deserializeValue(
-                    properties.value,
-                    properties.valueType,
-                ) as T,
-                valueType: properties.valueType,
+                envelope: {
+                    id: properties.id,
+                    ontology: properties.ontology,
+                    value: deserializeValue(
+                        properties.value,
+                        properties.valueType,
+                    ) as T,
+                    valueType: properties.valueType,
+                },
+                _acl: parseStoredAclBlock(r.get("aclBlock")),
             };
         });
     }

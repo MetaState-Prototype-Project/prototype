@@ -62,7 +62,7 @@ A direct grant is final. A named party never falls through to the ontology half,
 
 A group eName is not a party in its own right — it stands for the people in it, and is resolved to their eNames when the decision is made. Naming a group in a policy therefore stays correct as the group's membership changes, with nothing to rewrite.
 
-The group's record is found either in the group's own vault or by its `ename` field naming the group, and its participants are read from whichever fields it carries — `members`, `memberIds`, `participants`, `participantIds`, `admins`, `owner`. A group's members are the union of all of them, so an admin is a member.
+The group's record is the Group, Chat or GroupManifest whose own `ename` field names the group, wherever it is stored. Where a record sits does not make it the group's: a person's vault holds a copy of every chat they are in, and reading those as the person's group would hand a grant made to that person to all of their chat partners. A grant to a person therefore reaches that person only. A keyed vault belongs to a person and never resolves as a group. The record's participants are read from whichever fields it carries — `members`, `memberIds`, `participants`, `participantIds`, `admins`, `owner`. A group's members are the union of all of them, so an admin is a member.
 
 A participant may be named two ways, and both are accepted:
 
@@ -73,7 +73,7 @@ A participant may be named two ways, and both are accepted:
 
 Both occur in practice — `GroupManifest.members` holds eNames while `Group.participantIds` holds profile ids — so a policy naming a group works regardless of which shape the group was written with.
 
-When a participant is given as a profile id, the eName is taken from the record's own `ename` field where it has one, and otherwise from the vault the record lives in. The record's own statement wins because the same profile syncs into several vaults, so the vault it happens to sit in does not reliably identify its subject.
+When a participant is given as a profile id, the eName is taken from the record's own `ename` field where it has one, and otherwise from the vault the record lives in. The record's own statement wins because the same profile syncs into several vaults, so the vault it happens to sit in does not reliably identify its subject. An id whose copies state different eNames, or state none and sit in different vaults, is ambiguous and resolves to nobody.
 
 An id that resolves to nothing is skipped rather than treated as a member.
 
@@ -225,7 +225,7 @@ A legacy array is interpreted as:
 - `["*"]` → `default_perms` of `0x0F` behind an always-passing group: anyone, everything.
 - `["@some-ename"]` → a `0x0F` grant to that eName, and nobody else admitted.
 
-This matters for one behaviour in particular. Under the legacy model, any platform holding a valid Registry-issued token could reach any record. **A record carrying an `_acl` block is decided by that block for every caller, token or not.** Closing that bypass is the point of the model. Records without a policy keep their existing behaviour exactly, so nothing narrows until an owner sets one.
+This matters for one behaviour in particular. Under the legacy model, any platform holding a valid Registry-issued token could reach any record. **A record carrying an `_acl` block is decided by that block for every caller, token or not, on every path: by id, in a list or connection (`metaEnvelopes`, `bindingDocuments`, search), and in `getAllEnvelopes`.** Closing that bypass is the point of the model. Records without a policy keep their existing behaviour exactly, so nothing narrows until an owner sets one.
 
 ## Reads that return nothing
 
@@ -233,9 +233,13 @@ A refusal surfaces differently depending on how the record was asked for.
 
 | Request | Refused |
 |---|---|
-| A record by id | `Access denied` |
+| A record by id | `Access denied`, with `extensions.code` `FORBIDDEN` |
 | A record by id that does not exist for that vault | `null` |
 | A list or connection | The record is omitted from the results |
+
+A missing or invalid token is refused with `extensions.code` `UNAUTHENTICATED`. Both codes are distinct from an internal failure, which surfaces as `Unexpected error.`
+
+In a connection, `totalCount` drops the records withheld from the page returned; it cannot account for pages not yet read, so with more pages it is an upper bound. Page cursors still advance past withheld records, so a page may hold fewer edges than asked for.
 
 Filtering a list silently is what keeps a policy from leaking the existence of records it protects, but it means a caller cannot tell "withheld" from "not there". Anything needing that distinction must ask for the record directly.
 
