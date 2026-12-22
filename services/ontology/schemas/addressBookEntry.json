@@ -1,0 +1,65 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "c0e0cf74-f335-4fbd-a8cd-ec059bbf7a74",
+  "title": "AddressBookEntry",
+  "type": "object",
+  "description": "One person's own view of another person, private to whoever holds it: the name they call them by, and what kind of contact they take them to be. Stored on the vault of the person who holds the view, readable by them only. At most one per (vault, person). A reader shows `name` to the vault's owner and to nobody else. No entry means the owner has given no name and no kind of their own: the person's own display name applies, and the kind is whatever the person's vault declares (see `kind`). The entry lives while it holds a `name` or a `kind`; when both are taken away it is deleted.",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Body id"
+    },
+    "person": {
+      "type": "string",
+      "pattern": "^@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "eName of the person being named"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What the owner calls that person. Never empty: a name taken away is removed from the entry, and the entry is deleted if no `kind` remains"
+    },
+    "kind": {
+      "type": "string",
+      "description": "What the owner takes this contact to be, overriding what the contact's own vault declares. A JSContact Card kind (RFC 9553 §2.1.4, IANA 'JSContact Enum Values for kind'): individual, group, org, location, device or application. Absent means the owner has not overridden it, and a reader derives the kind from the contact's vault: `/whois` type `company` is `org`, type `group` is `group`, a manifest carrying `platformName` is `application`, anything else `individual`. The owner's word wins over the vault's; a reader may point out once when the vault later declares something different.",
+      "enum": [
+        "individual",
+        "group",
+        "org",
+        "location",
+        "device",
+        "application"
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the owner first named the person"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the name or kind last changed. Should two entries name one person, the later one holds"
+    }
+  },
+  "required": [
+    "id",
+    "person",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false,
+  "anyOf": [
+    {
+      "required": [
+        "name"
+      ]
+    },
+    {
+      "required": [
+        "kind"
+      ]
+    }
+  ]
+}
