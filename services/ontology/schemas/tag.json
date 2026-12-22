@@ -12,7 +12,7 @@
     },
     "name": {
       "type": "string",
-      "description": "Tag name as the person typed it, any language"
+      "description": "Tag name as the person typed it, any language. Absent on a tag that carries `meaning`: such a tag has no word of its own, and a reader shows the label of its meaning in the reader's language (for PersonRelation, the `labels` of that value). Setting a name of one's own on such a tag is a rename: `meaning` is dropped."
     },
     "color": {
       "type": "string",
@@ -20,7 +20,7 @@
     },
     "meaning": {
       "type": "string",
-      "description": "Optional shared meaning of the tag, when it denotes a published value (like skos:exactMatch). For a tag on a person, a PersonRelation id (the JSContact relation values, e.g. \"friend\"; registry PR #1257). `name` stays what the person sees and typed. A writer that changes `name` drops `meaning` unless the person explicitly keeps it, so a renamed tag never claims a meaning it no longer has."
+      "description": "Optional shared meaning of the tag: the id of a published value (like skos:exactMatch). For a tag on a person, a PersonRelation id (the JSContact relation values, e.g. \"friend\"; registry PR #1257). A tag with a meaning stores no `name`: the words live in the published list only, so correcting a label there needs no change on anybody's vault. A writer that gives the tag a name of its own drops `meaning`, so a renamed tag never claims a meaning it no longer has."
     },
     "createdAt": {
       "type": "string",
@@ -33,8 +33,19 @@
     }
   },
   "required": [
-    "name",
     "createdAt"
   ],
-  "additionalProperties": false
+  "additionalProperties": false,
+  "anyOf": [
+    {
+      "required": [
+        "name"
+      ]
+    },
+    {
+      "required": [
+        "meaning"
+      ]
+    }
+  ]
 }
