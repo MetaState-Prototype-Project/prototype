@@ -71,13 +71,13 @@
           }
         },
         {
-          "const": "w3ds.metastate.foundation:business-partner",
-          "title": "Business partner",
-          "description": "Someone you do business with as a partner: a co-founder, a supplier, a counterparty. Not defined by JSContact; a vendor-specific value per RFC 9553 §1.8.2.",
+          "const": "w3ds.metastate.foundation:business-contact",
+          "title": "Business contact",
+          "description": "Someone you deal with in business: a partner, a client, a supplier, a counterparty. Not defined by JSContact; a vendor-specific value per RFC 9553 §1.8.2.",
           "labels": {
-            "en": "Business partner",
-            "ru": "бизнес-партнёр",
-            "nl": "zakenpartner"
+            "en": "Business contact",
+            "ru": "деловой контакт",
+            "nl": "zakelijk contact"
           }
         },
         {
