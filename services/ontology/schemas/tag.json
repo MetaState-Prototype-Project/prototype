@@ -12,7 +12,7 @@
     },
     "name": {
       "type": "string",
-      "description": "Tag name as the person typed it, any language. Absent on a tag that carries `meaning`: such a tag has no word of its own, and a reader shows the label of its meaning in the reader's language (for PersonRelation, the `labels` of that value). Setting a name of one's own on such a tag is a rename: `meaning` is dropped."
+      "description": "Tag name as the person typed it, any language. Absent on a tag that carries `meaning`: such a tag has no word of its own. A reader shows the label of its meaning in the reader's language (for PersonRelation, `labels[lang]`, else `title`); a meaning the reader cannot resolve is shown as the meaning value itself, never as an empty tag. Setting a name of one's own on such a tag is a rename: `meaning` is dropped."
     },
     "color": {
       "type": "string",
