@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "8bc6d065-8fc0-4ea9-aeb9-45566cacef34",
+  "title": "Tag",
+  "domain": "productivity",
+  "description": "A user-defined tag: a named folder that never moves or copies its objects. Flat — a tag has no parent and no position; hierarchies live in FolderTree. Applying a tag to an object is a Relation { subject: object URI, predicate: \"tag\", object: tag envelope URI } on the tagger's vault. The vault the Tag lives in says whose tag it is. Read by anything that understands Tag + Relation.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Envelope id"
+    },
+    "name": {
+      "type": "string",
+      "description": "Tag name as the person typed it, any language. Absent on a tag that carries `meaning`: such a tag has no word of its own. A reader shows the label of its meaning in the reader's language (for PersonRelation, `labels[lang]`, else `title`); a meaning the reader cannot resolve is shown as the meaning value itself, never as an empty tag. Setting a name of one's own on such a tag is a rename: `meaning` is dropped."
+    },
+    "color": {
+      "type": "string",
+      "description": "Optional display colour, e.g. #8968FF"
+    },
+    "meaning": {
+      "type": "string",
+      "description": "Optional shared meaning of the tag: the id of a published value (like skos:exactMatch). For a tag on a person, a PersonRelation id (the JSContact relation values, e.g. \"friend\"; registry PR #1257). A tag with a meaning stores no `name`: the words live in the published list only, so correcting a label there needs no change on anybody's vault. A writer that gives the tag a name of its own drops `meaning`, so a renamed tag never claims a meaning it no longer has."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the tag was created"
+    },
+    "platform": {
+      "type": "string",
+      "description": "eName of the platform that wrote the record. Empty on records made before that platform was registered."
+    }
+  },
+  "required": [
+    "createdAt"
+  ],
+  "additionalProperties": false,
+  "anyOf": [
+    {
+      "required": [
+        "name"
+      ]
+    },
+    {
+      "required": [
+        "meaning"
+      ]
+    }
+  ]
+}
