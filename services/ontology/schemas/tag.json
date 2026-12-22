@@ -18,6 +18,10 @@
       "type": "string",
       "description": "Optional display colour, e.g. #8968FF"
     },
+    "meaning": {
+      "type": "string",
+      "description": "Optional shared meaning of the tag, when it denotes a published value (like skos:exactMatch). For a tag on a person, a PersonRelation id (the JSContact relation values, e.g. \"friend\"; registry PR #1257). `name` stays what the person sees and typed. A writer that changes `name` drops `meaning` unless the person explicitly keeps it, so a renamed tag never claims a meaning it no longer has."
+    },
     "createdAt": {
       "type": "string",
       "format": "date-time",
