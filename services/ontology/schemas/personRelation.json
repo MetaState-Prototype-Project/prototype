@@ -1,0 +1,230 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "schemaId": "4651322b-e613-444b-9ca0-512e07944bcb",
+  "title": "PersonRelation",
+  "domain": "identity",
+  "type": "object",
+  "description": "What one person is to another: the shared meanings behind relationship tags such as 'friend' or 'neighbour', so that a tag one person wrote in Russian and another wrote in English can be recognised as the same relation. The permitted values are the `oneOf` list under `id`; this schema is the published list, the way `Domain` is. Every value except vendor-prefixed ones is taken verbatim from JSContact (RFC 9553 §2.1.8, IANA 'JSContact Enum Values for relation') (the IANA-maintained successor of vCard RELATED and XFN 1.1), so a W3DS relation converts to a JSContact relation without a table. A value JSContact lacks is prefixed with a domain name, as RFC 9553 §1.8.2 requires, so that a later IANA registration of the same word cannot change what stored data means. Labels: `title` in English, `labels` per BCP 47 language tag; an application shows the label in its reader's language and falls back to `title`. Used by `Tag.meaning` (a tag's shared meaning).",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "The relation value: a JSContact relation, or a vendor-prefixed value defined here.",
+      "oneOf": [
+        {
+          "const": "friend",
+          "title": "Friend",
+          "description": "Someone you are a friend to.",
+          "labels": {
+            "en": "Friend",
+            "ru": "друг",
+            "nl": "vriend"
+          }
+        },
+        {
+          "const": "acquaintance",
+          "title": "Acquaintance",
+          "description": "Someone you have exchanged greetings with and not much more.",
+          "labels": {
+            "en": "Acquaintance",
+            "ru": "знакомый",
+            "nl": "kennis"
+          }
+        },
+        {
+          "const": "contact",
+          "title": "Contact",
+          "description": "Someone you know how to get in touch with.",
+          "labels": {
+            "en": "Contact",
+            "ru": "контакт",
+            "nl": "contact"
+          }
+        },
+        {
+          "const": "met",
+          "title": "Met in person",
+          "description": "Someone you have met in person. Stated by the owner; not a verification.",
+          "labels": {
+            "en": "Met in person",
+            "ru": "встречались лично",
+            "nl": "persoonlijk ontmoet"
+          }
+        },
+        {
+          "const": "co-worker",
+          "title": "Co-worker",
+          "description": "Someone you work with, or who works for the same organisation.",
+          "labels": {
+            "en": "Co-worker",
+            "ru": "коллега",
+            "nl": "collega"
+          }
+        },
+        {
+          "const": "colleague",
+          "title": "Colleague",
+          "description": "Someone in the same field of study or activity.",
+          "labels": {
+            "en": "Colleague",
+            "ru": "коллега по профессии",
+            "nl": "vakgenoot"
+          }
+        },
+        {
+          "const": "w3ds.metastate.foundation:business-partner",
+          "title": "Business partner",
+          "description": "Someone you do business with as a partner: a co-founder, a supplier, a counterparty. Not defined by JSContact; a vendor-specific value per RFC 9553 §1.8.2.",
+          "labels": {
+            "en": "Business partner",
+            "ru": "бизнес-партнёр",
+            "nl": "zakenpartner"
+          }
+        },
+        {
+          "const": "neighbor",
+          "title": "Neighbour",
+          "description": "Someone who lives nearby.",
+          "labels": {
+            "en": "Neighbour",
+            "ru": "сосед",
+            "nl": "buur"
+          }
+        },
+        {
+          "const": "co-resident",
+          "title": "Lives with me",
+          "description": "Someone you share a home with.",
+          "labels": {
+            "en": "Lives with me",
+            "ru": "живём вместе",
+            "nl": "huisgenoot"
+          }
+        },
+        {
+          "const": "kin",
+          "title": "Relative",
+          "description": "A relative, extended family. Narrower relations (parent, child, sibling, spouse) are separate values, not replacements for this one.",
+          "labels": {
+            "en": "Relative",
+            "ru": "родственник",
+            "nl": "familielid"
+          }
+        },
+        {
+          "const": "parent",
+          "title": "Parent",
+          "description": "Your parent.",
+          "labels": {
+            "en": "Parent",
+            "ru": "родитель",
+            "nl": "ouder"
+          }
+        },
+        {
+          "const": "child",
+          "title": "Child",
+          "description": "Your child.",
+          "labels": {
+            "en": "Child",
+            "ru": "ребёнок",
+            "nl": "kind"
+          }
+        },
+        {
+          "const": "sibling",
+          "title": "Sibling",
+          "description": "Your brother or sister.",
+          "labels": {
+            "en": "Sibling",
+            "ru": "брат или сестра",
+            "nl": "broer of zus"
+          }
+        },
+        {
+          "const": "spouse",
+          "title": "Spouse",
+          "description": "Your spouse.",
+          "labels": {
+            "en": "Spouse",
+            "ru": "супруг",
+            "nl": "echtgenoot"
+          }
+        },
+        {
+          "const": "sweetheart",
+          "title": "Sweetheart",
+          "description": "Someone you love.",
+          "labels": {
+            "en": "Sweetheart",
+            "ru": "любимый человек",
+            "nl": "geliefde"
+          }
+        },
+        {
+          "const": "date",
+          "title": "Dating",
+          "description": "Someone you are dating.",
+          "labels": {
+            "en": "Dating",
+            "ru": "встречаемся",
+            "nl": "date"
+          }
+        },
+        {
+          "const": "crush",
+          "title": "Crush",
+          "description": "Someone you have a crush on.",
+          "labels": {
+            "en": "Crush",
+            "ru": "влюблённость",
+            "nl": "verliefdheid"
+          }
+        },
+        {
+          "const": "muse",
+          "title": "Muse",
+          "description": "Someone who inspires you.",
+          "labels": {
+            "en": "Muse",
+            "ru": "муза",
+            "nl": "muze"
+          }
+        },
+        {
+          "const": "agent",
+          "title": "Agent",
+          "description": "Someone who acts on your behalf.",
+          "labels": {
+            "en": "Agent",
+            "ru": "представитель",
+            "nl": "vertegenwoordiger"
+          }
+        },
+        {
+          "const": "emergency",
+          "title": "Emergency contact",
+          "description": "Someone to contact in an emergency.",
+          "labels": {
+            "en": "Emergency contact",
+            "ru": "контакт на крайний случай",
+            "nl": "noodcontact"
+          }
+        },
+        {
+          "const": "me",
+          "title": "Me",
+          "description": "Another identity of yours.",
+          "labels": {
+            "en": "Me",
+            "ru": "это я",
+            "nl": "ik"
+          }
+        }
+      ]
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false
+}
