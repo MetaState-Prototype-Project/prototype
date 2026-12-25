@@ -309,6 +309,79 @@
       "type": "string",
       "description": "w3ds:// file URI of the transcript text; empty string while there is none"
     },
+    "durationSec": {
+      "type": "number",
+      "description": "A voice message's or round video's length in seconds."
+    },
+    "shape": {
+      "type": "string",
+      "enum": [
+        "circle",
+        "square",
+        "star",
+        "star6",
+        "heart"
+      ],
+      "description": "The frame a round video is shown in."
+    },
+    "titleLine": {
+      "type": "string",
+      "description": "A one-line topic headline of a voice message or round video, from its transcript."
+    },
+    "replyTo": {
+      "type": "string",
+      "description": "The metaEnvelopeId of the Message this one replies to."
+    },
+    "fileAssembly": {
+      "type": "string",
+      "description": "w3ds:// URI of a FileAssembly — a file stored in parts — when the attachment is one; used instead of fileId."
+    },
+    "event": {
+      "type": "object",
+      "description": "A calendar event shared as a message: what the bubble shows, and `eventId` = the CalendarEvent envelope minted beside it when start and end were given.",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "when": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "eventId": {
+          "type": "string"
+        }
+      }
+    },
+    "location": {
+      "type": "object",
+      "description": "A place shared as a message; `live` when it is a live location until a moment.",
+      "properties": {
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "label": {
+          "type": "string"
+        },
+        "live": {
+          "type": "object",
+          "properties": {
+            "startedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "until": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
     "transcriptStatus": {
       "type": "string",
       "enum": [
