@@ -9,9 +9,9 @@
     "type": { "type": "string", "const": "summary" },
     "subject": {
       "type": "object",
-      "description": "What is summarised. `kind` says what kind of thing, and a reader that does not know a kind ignores that Summary rather than guessing: `call` (one call; callId), `chat-day` / `chat-week` / `chat-month` (a chat's period; chatId, dayKey in the shape 2026-10-04 / 2026-W40 / 2026-10), `broadcast` (an air, cut to what was on air; ref = the BroadcastSession, callId = the call it read; one per broadcast per call), `broadcast-part` (ONE talk of an air; ref = the BroadcastSession, eventId + eventOwnerEName = the talk's Event — not one of the air's own Summaries, so a reader collecting those leaves it out), `recording` (a room recorded into a chat), `person` (one person's period across their chats; eName, dayKey). `day` is an older name for a chat's day. A Summary with no `kind` at all exists in live data (written before kinds were used); read it by its `ref`/`chatId`/`callId`, never as a period. `ref` is a w3ds envelope URI of the SOURCE that was read.",
+      "description": "What is summarised. `kind` says what kind of thing, and a reader that does not know a kind ignores that Summary rather than guessing: `call` (one call; callId), `chat-day` / `chat-week` / `chat-month` (a chat's period; chatId, dayKey in the shape 2026-10-04 / 2026-W40 / 2026-10), `broadcast` (an air, cut to what was on air; ref = the BroadcastSession, callId = the call it read; one per broadcast per call), `broadcast-part` (ONE talk of an air; ref = the BroadcastSession, eventId + eventOwnerEName = the talk's Event — not one of the air's own Summaries, so a reader collecting those leaves it out), `recording` (a room recorded into a chat), `person` (one person's period across their chats; eName, dayKey), `message` (one Message read on its own — a voice message or round video, its medium being the Message's own `type`; ref = the Message, chatId). `day` is an older name for a chat's day. A Summary with no `kind` at all exists in live data (written before kinds were used); read it by its `ref`/`chatId`/`callId`, never as a period. `ref` is a w3ds envelope URI of the SOURCE that was read.",
       "properties": {
-        "kind": { "type": "string", "description": "See `subject`: call | chat-day | chat-week | chat-month | broadcast | broadcast-part | recording | person (older: day)." },
+        "kind": { "type": "string", "description": "See `subject`: call | chat-day | chat-week | chat-month | broadcast | broadcast-part | recording | person | message (older: day)." },
         "chatId": { "type": "string" },
         "callId": { "type": "string" },
         "dayKey": { "type": "string", "description": "YYYY-MM-DD for a day digest" },
@@ -24,7 +24,8 @@
     "summary": { "type": "string", "description": "The full summary text" },
     "actionItems": { "type": "array", "items": { "type": "object" }, "description": "Structured to-dos extracted from the subject" },
     "events": { "type": "array", "items": { "type": "object" }, "description": "Structured calendar-shaped extractions" },
-    "startedAt": { "type": "string", "format": "date-time", "description": "When the summarised call actually started" },
+    "startedAt": { "type": "string", "format": "date-time", "description": "When the summarised call actually started. For a `message`, when its recording BEGAN: the send time minus the clip's length (a voice note is sent once it ends); absent when the length is unknown." },
+    "language": { "type": "string", "description": "BCP-47 tag of the language the source was SPOKEN or written in — what its action items are written in, so a task lifted out of them can declare it. Absent when the reading did not say." },
     "endedAt": { "type": "string", "format": "date-time" },
     "durationSeconds": { "type": "number" },
     "generatedBy": { "type": "string", "description": "@-prefixed eName on whose behalf the summary was generated" },
